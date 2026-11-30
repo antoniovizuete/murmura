@@ -1,0 +1,238 @@
+//! Detects and installs the Python runtime (uv → Python → venv → mlx-audio) and launches the server.
+//! Everything lives under the app data dir so it never touches the user's shell config or system Python.
+
+use std::{
+    fs,
+    io::{BufRead, BufReader, Read},
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    thread,
+};
+
+use serde::Serialize;
+
+pub const PYTHON_VERSION: &str = "3.12";
+pub const PACKAGE: &str = "mlx-audio[tts,server]";
+const APPLE_SILICON: bool = cfg!(all(target_os = "macos", target_arch = "aarch64"));
+
+pub struct Paths {
+    pub root: PathBuf,
+}
+
+impl Paths {
+    fn bin_dir(&self) -> PathBuf {
+        self.root.join("bin")
+    }
+    fn venv(&self) -> PathBuf {
+        self.root.join("venv")
+    }
+    fn python(&self) -> PathBuf {
+        self.venv().join("bin/python")
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    pub apple_silicon: bool,
+    pub uv: Option<String>,
+    pub python: Option<String>,
+    pub mlx_audio: Option<String>,
+}
+
+/// GUI apps don't inherit the shell PATH, so look in the usual install locations explicitly.
+fn find_uv(paths: &Paths, home: Option<&Path>) -> Option<PathBuf> {
+    let mut candidates = vec![paths.bin_dir().join("uv")];
+    if let Some(h) = home {
+        candidates.extend([h.join(".local/bin/uv"), h.join(".cargo/bin/uv")]);
+    }
+    candidates.extend(["/opt/homebrew/bin/uv".into(), "/usr/local/bin/uv".into()]);
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+fn home() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(PathBuf::from)
+}
+
+fn stdout_of(cmd: &mut Command) -> Option<String> {
+    let out = cmd.output().ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+pub fn status(paths: &Paths) -> Status {
+    let py = paths.python();
+    let python = py.is_file().then(|| stdout_of(Command::new(&py).arg("--version"))).flatten();
+    let mlx_audio = python.as_ref().and_then(|_| {
+        stdout_of(Command::new(&py).args([
+            "-c",
+            "import fastapi, uvicorn, mlx_audio; from importlib.metadata import version; print(version('mlx-audio'))",
+        ]))
+    });
+    Status {
+        apple_silicon: APPLE_SILICON,
+        uv: find_uv(paths, home().as_deref()).map(|p| p.display().to_string()),
+        python,
+        mlx_audio,
+    }
+}
+
+fn pipe<F: Fn(String)>(reader: impl Read, on_line: &F) {
+    for line in BufReader::new(reader).lines().map_while(Result::ok) {
+        on_line(line);
+    }
+}
+
+/// Runs to completion, forwarding stdout and stderr line by line.
+fn run_logged<F: Fn(String) + Sync>(cmd: &mut Command, on_line: &F) -> Result<(), String> {
+    let program = cmd.get_program().to_string_lossy().into_owned();
+    let mut child = cmd
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("No se pudo ejecutar {program}: {e}"))?;
+    let (out, err) = (child.stdout.take(), child.stderr.take());
+    thread::scope(|s| {
+        if let Some(out) = out {
+            s.spawn(|| pipe(out, on_line));
+        }
+        if let Some(err) = err {
+            pipe(err, on_line);
+        }
+    });
+    let status = child.wait().map_err(|e| e.to_string())?;
+    status.success().then_some(()).ok_or_else(|| format!("{program} terminó con {status}"))
+}
+
+fn uv_command(uv: &Path, paths: &Paths) -> Command {
+    let mut cmd = Command::new(uv);
+    // Native TLS = system keychain, so corporate TLS proxies work.
+    cmd.env("UV_NATIVE_TLS", "1").env("UV_PYTHON_INSTALL_DIR", paths.root.join("python"));
+    cmd
+}
+
+/// Idempotent: installs whatever is missing and upgrades mlx-audio.
+pub fn install<F: Fn(String) + Sync>(paths: &Paths, log: F) -> Result<(), String> {
+    if !APPLE_SILICON {
+        return Err("mlx-audio necesita un Mac con Apple Silicon".into());
+    }
+    fs::create_dir_all(&paths.root).map_err(|e| e.to_string())?;
+
+    let uv = match find_uv(paths, home().as_deref()) {
+        Some(uv) => uv,
+        None => {
+            log("Instalando uv…".into());
+            // UV_UNMANAGED_INSTALL: install into our dir without touching shell profiles.
+            run_logged(
+                Command::new("/bin/sh")
+                    .args(["-c", "/usr/bin/curl -LsSf https://astral.sh/uv/install.sh | /bin/sh"])
+                    .env("UV_UNMANAGED_INSTALL", paths.bin_dir()),
+                &log,
+            )?;
+            find_uv(paths, None).ok_or("uv no quedó instalado")?
+        }
+    };
+    log(format!("uv: {}", uv.display()));
+
+    if !paths.python().is_file() {
+        log(format!("Creando entorno con Python {PYTHON_VERSION}…"));
+        run_logged(uv_command(&uv, paths).args(["venv", "--python", PYTHON_VERSION]).arg(paths.venv()), &log)?;
+    }
+
+    log(format!("Instalando {PACKAGE}…"));
+    run_logged(
+        uv_command(&uv, paths).args(["pip", "install", "--upgrade", "--python"]).arg(paths.python()).arg(PACKAGE),
+        &log,
+    )?;
+    log("Instalación completada.".into());
+    Ok(())
+}
+
+/// Starts `mlx_audio.server` on localhost; output is forwarded line by line from background threads.
+pub fn spawn_server<F: Fn(String) + Send + Sync + Clone + 'static>(
+    paths: &Paths,
+    port: u16,
+    on_line: F,
+) -> Result<Child, String> {
+    let mut child = Command::new(paths.python())
+        .args(["-m", "mlx_audio.server", "--host", "127.0.0.1", "--port", &port.to_string()])
+        // Apps launched from Finder have cwd "/" (read-only); the server writes a relative `logs/` dir.
+        .current_dir(&paths.root)
+        .env("PYTHONUNBUFFERED", "1")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("No se pudo arrancar el servidor: {e}"))?;
+    let readers: [Option<Box<dyn Read + Send>>; 2] = [
+        child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>),
+        child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>),
+    ];
+    for reader in readers.into_iter().flatten() {
+        let f = on_line.clone();
+        thread::spawn(move || pipe(reader, &f));
+    }
+    Ok(child)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    fn tmp(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("voiceclone-rt-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn find_uv_prefers_app_bin_then_home() {
+        let root = tmp("uv");
+        let home = root.join("home");
+        let paths = Paths { root: root.join("app") };
+        fs::create_dir_all(home.join(".local/bin")).unwrap();
+        fs::write(home.join(".local/bin/uv"), "").unwrap();
+        assert_eq!(find_uv(&paths, Some(&home)), Some(home.join(".local/bin/uv")));
+
+        fs::create_dir_all(paths.bin_dir()).unwrap();
+        fs::write(paths.bin_dir().join("uv"), "").unwrap();
+        assert_eq!(find_uv(&paths, Some(&home)), Some(paths.bin_dir().join("uv")));
+    }
+
+    #[test]
+    fn run_logged_forwards_both_streams_and_reports_failure() {
+        let lines = Mutex::new(Vec::new());
+        let log = |l: String| lines.lock().unwrap().push(l);
+        let err = run_logged(Command::new("/bin/sh").args(["-c", "echo out; echo err >&2; exit 3"]), &log).unwrap_err();
+        assert!(err.contains("exit status: 3"), "{err}");
+        let mut got = lines.into_inner().unwrap();
+        got.sort();
+        assert_eq!(got, ["err", "out"]);
+    }
+
+    #[test]
+    fn server_runs_in_app_data_dir() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tmp("cwd");
+        let paths = Paths { root: root.clone() };
+        let python = paths.python();
+        fs::create_dir_all(python.parent().unwrap()).unwrap();
+        fs::write(&python, "#!/bin/sh\npwd -P\n").unwrap();
+        fs::set_permissions(&python, fs::Permissions::from_mode(0o755)).unwrap();
+
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut child = spawn_server(&paths, 1, move |l| {
+            let _ = tx.send(l);
+        })
+        .unwrap();
+        child.wait().unwrap();
+        let line = rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+        assert_eq!(PathBuf::from(line), root.canonicalize().unwrap());
+    }
+
+    #[test]
+    fn status_without_venv_reports_missing_python() {
+        let s = status(&Paths { root: tmp("status") });
+        assert_eq!((s.python, s.mlx_audio), (None, None));
+    }
+}
