@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-latest # Apple Silicon
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      # Ad-hoc signed (tauri.conf.json signingIdentity "-"); no Developer ID / notarization yet.
+      - uses: tauri-apps/tauri-action@v0
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Murmura ${{ github.ref_name }}
+          releaseBody: |
+            **macOS · Apple Silicon (M1+) · macOS 13+**
+
+            Download `Murmura_*_aarch64.dmg`, open it and drag Murmura into Applications.
+
+            This build is not signed with an Apple Developer ID, so macOS blocks the first launch. Open it from System Settings → Privacy & Security → "Open Anyway", or run:
+
+            ```bash
+            xattr -dr com.apple.quarantine /Applications/Murmura.app
+            ```
+
+            Full guide: https://antoniovizuete.github.io/murmura/en/guide/install · Guía en español: https://antoniovizuete.github.io/murmura/guia/instalacion
+          releaseDraft: false
+          prerelease: false
