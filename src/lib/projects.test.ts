@@ -8,6 +8,7 @@ import {
   projectSettings,
   removeSegment,
   replaceText,
+  runQueue,
   segmentStatus,
   splitAt,
   type Segment,
@@ -52,5 +53,38 @@ describe("segment list edits", () => {
 describe("projectSettings", () => {
   it("falls back to the defaults on unreadable JSON", () => {
     expect(projectSettings({ id: 1, name: "p", settings: "{", createdAt: "" })).toEqual(DEFAULT_FORM);
+  });
+});
+
+describe("runQueue", () => {
+  const record = () => {
+    const events: string[] = [];
+    return { events, on: (id: number, s: unknown) => events.push(`${id}:${typeof s === "string" ? s : "error"}`) };
+  };
+
+  it("runs one at a time in order and continues after a failure", async () => {
+    const { events, on } = record();
+    let running = 0;
+    const one = async (id: number) => {
+      expect(++running).toBe(1);
+      await Promise.resolve();
+      running--;
+      if (id === 2) throw new Error("boom");
+    };
+    await runQueue([1, 2, 3], one, on, new AbortController().signal);
+    expect(events).toEqual(["1:queued", "2:queued", "3:queued", "1:running", "1:ok", "2:running", "2:error", "3:running", "3:ok"]);
+  });
+
+  it("stops after an abort without reporting it as an error", async () => {
+    const { events, on } = record();
+    const ctl = new AbortController();
+    const one = async (id: number) => {
+      if (id === 2) {
+        ctl.abort();
+        throw new DOMException("aborted", "AbortError");
+      }
+    };
+    await runQueue([1, 2, 3], one, on, ctl.signal);
+    expect(events.slice(3)).toEqual(["1:running", "1:ok", "2:running"]);
   });
 });

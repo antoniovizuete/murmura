@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { AudioLines, Cpu, History, Library, Loader2, Settings2, type LucideIcon } from "lucide-react";
+import { AudioLines, Cpu, FolderOpen, History, Library, Loader2, Settings2, type LucideIcon } from "lucide-react";
 import { GeneratePanel } from "@/components/GeneratePanel";
 import { HistoryPanel } from "@/components/HistoryPanel";
+import { ProjectsPanel } from "@/components/ProjectsPanel";
 import { ReferencesPanel } from "@/components/ReferencesPanel";
 import { RuntimePanel } from "@/components/RuntimePanel";
 import { SettingsPanel } from "@/components/SettingsPanel";
@@ -15,10 +16,11 @@ import { loadSettings, saveSettings, type Settings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 import logo from "@/assets/logo.png";
 
-export type Page = "generate" | "history" | "voices" | "runtime" | "settings";
+export type Page = "generate" | "projects" | "history" | "voices" | "runtime" | "settings";
 
 const PAGES: { id: Page; icon: LucideIcon }[] = [
   { id: "generate", icon: AudioLines },
+  { id: "projects", icon: FolderOpen },
   { id: "history", icon: History },
   { id: "voices", icon: Library },
   { id: "runtime", icon: Cpu },
@@ -40,6 +42,7 @@ export default function App() {
   // Lives here so the form survives navigation and "Restaurar" can fill it.
   const [form, setForm] = useState<GenerateForm>(DEFAULT_FORM);
   const [generating, setGenerating] = useState(false);
+  const [queueRunning, setQueueRunning] = useState(false);
   const [restored, setRestored] = useState<{ generation: Generation } | null>(null);
   const runtime = useRuntime(settings.serverUrl);
 
@@ -99,7 +102,7 @@ export default function App() {
             >
               <Icon className="size-4" />
               {s.app.pages[id].label}
-              {id === "generate" && generating && (
+              {((id === "generate" && generating) || (id === "projects" && queueRunning)) && (
                 <Loader2 className="ml-auto size-3.5 animate-spin text-muted-foreground" aria-label={s.app.generating} />
               )}
               {(id === "voices" || id === "history") && (
@@ -145,9 +148,21 @@ export default function App() {
             onBusyChange={setGenerating}
             restored={restored}
             visible={page === "generate"}
+            blocked={queueRunning}
           />
         </div>
-        <div className={page === "generate" ? "hidden" : "flex-1 overflow-y-auto select-text"}>
+        <div className={page === "projects" ? "flex min-h-0 flex-1" : "hidden"}>
+          <ProjectsPanel
+            settings={settings}
+            references={references}
+            serverUp={runtime.serverUp}
+            blocked={generating}
+            onBusyChange={setQueueRunning}
+            onNavigate={setPage}
+            visible={page === "projects"}
+          />
+        </div>
+        <div className={page === "generate" || page === "projects" ? "hidden" : "flex-1 overflow-y-auto select-text"}>
           <div className="mx-auto grid max-w-3xl grid-cols-1 gap-6 px-8 py-6">
             {page === "history" && (
               <HistoryPanel generations={generations} onChange={refreshGenerations} onRestore={restore} />

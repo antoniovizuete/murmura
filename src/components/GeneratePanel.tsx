@@ -52,6 +52,8 @@ type Props = {
   restored: { generation: Generation } | null;
   /** Whether the Generate page is on screen (notifications are skipped while the user is watching it). */
   visible: boolean;
+  /** A project queue is running: one local GPU, so don't generate meanwhile. */
+  blocked: boolean;
 };
 
 /** `load` is lazy so a restored history entry is only fetched when played. */
@@ -75,6 +77,7 @@ export function GeneratePanel({
   onBusyChange,
   restored,
   visible,
+  blocked,
 }: Props) {
   const s = t();
   const g = s.generate;
@@ -332,7 +335,7 @@ export function GeneratePanel({
             )}
             {!busy && (
               <div className="flex">
-                <Button className="rounded-r-none" onClick={() => generate()}>
+                <Button className="rounded-r-none" onClick={() => generate()} disabled={blocked}>
                   <Sparkles className="size-4" />
                   {g.generate}
                 </Button>
@@ -340,6 +343,7 @@ export function GeneratePanel({
                   <DropdownMenuTrigger asChild>
                     <Button
                       className="rounded-l-none border-l border-primary-foreground/20 px-2"
+                      disabled={blocked}
                       aria-label={g.moreWays}
                     >
                       <ChevronDown className="size-4" />

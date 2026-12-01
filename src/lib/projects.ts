@@ -74,3 +74,29 @@ export function removeSegment(segments: Segment[], i: number): SegmentInput[] {
 export function appendTexts(segments: Segment[], texts: string[]): SegmentInput[] {
   return [...inputs(segments), ...texts.map((text) => ({ text }))];
 }
+
+export type QueueState = "queued" | "running" | { error: string };
+
+/**
+ * Generates `ids` strictly one after another (one local GPU). A failure marks that segment and moves on;
+ * aborting stops after the current request without reporting it as an error.
+ */
+export async function runQueue(
+  ids: number[],
+  one: (id: number, signal: AbortSignal) => Promise<void>,
+  on: (id: number, state: QueueState | "ok") => void,
+  signal: AbortSignal,
+): Promise<void> {
+  ids.forEach((id) => on(id, "queued"));
+  for (const id of ids) {
+    if (signal.aborted) return;
+    on(id, "running");
+    try {
+      await one(id, signal);
+      on(id, "ok");
+    } catch (e) {
+      if (signal.aborted) return;
+      on(id, { error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+}
