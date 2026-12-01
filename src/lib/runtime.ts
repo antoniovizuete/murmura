@@ -10,7 +10,8 @@ export type RuntimeStatus = {
 export const runtimeStatus = () => invoke<RuntimeStatus>("runtime_status");
 export const installRuntime = () => invoke<void>("install_runtime");
 export const startServer = (port: number) => invoke<void>("start_server", { port });
-export const stopServer = () => invoke<void>("stop_server");
+/** Stops the app's server and any other mlx-audio server on `port`. Returns how many external ones were killed. */
+export const killServer = (port: number) => invoke<number>("kill_server", { port });
 export const serverRunning = () => invoke<boolean>("server_running");
 
 /** Only a server on this machine can be managed by the app. Returns its port, or null if remote/invalid. */

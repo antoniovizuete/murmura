@@ -235,6 +235,13 @@ fn stop_server(server: State<Server>) -> Result<(), String> {
     Ok(())
 }
 
+/// Stops the app's own server and any other mlx-audio server on `port` (e.g. orphaned or started by hand).
+#[tauri::command]
+async fn kill_server(server: State<'_, Server>, port: u16) -> Result<usize, String> {
+    stop_server(server)?;
+    tauri::async_runtime::spawn_blocking(move || runtime::kill_server(port)).await.map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 fn server_running(server: State<Server>) -> Result<bool, String> {
     Ok(server_alive(&mut *lock(&server.0)?))
@@ -286,6 +293,7 @@ pub fn run() {
             install_runtime,
             start_server,
             stop_server,
+            kill_server,
             server_running
         ])
         .build(tauri::generate_context!())

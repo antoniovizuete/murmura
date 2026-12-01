@@ -4,12 +4,12 @@ import { t } from "@/lib/i18n";
 import {
   installRuntime,
   isNoiseLogLine,
+  killServer,
   localServerPort,
   runtimeStatus,
   serverReachable,
   serverRunning,
   startServer,
-  stopServer,
   type RuntimeStatus,
 } from "@/lib/runtime";
 
@@ -57,13 +57,35 @@ export function useRuntime(serverUrl: string) {
     [guard, port],
   );
 
+  const [restarting, setRestarting] = useState(false);
+
+  // Also kills servers the app didn't start (orphans, or launched by hand), so "Stop" always works.
   const stop = useCallback(
     () =>
       guard(async () => {
-        await stopServer();
+        if (port === null) throw new Error(t().errors.localhostOnly);
+        await killServer(port);
         setManaged(false);
+        setServerUp(false);
       }),
-    [guard],
+    [guard, port],
+  );
+
+  const restart = useCallback(
+    () =>
+      guard(async () => {
+        if (port === null) throw new Error(t().errors.localhostOnly);
+        setRestarting(true);
+        try {
+          await killServer(port);
+          setServerUp(false);
+          await startServer(port);
+          setManaged(true);
+        } finally {
+          setRestarting(false);
+        }
+      }),
+    [guard, port],
   );
 
   const install = useCallback(
@@ -136,6 +158,8 @@ export function useRuntime(serverUrl: string) {
     install,
     start,
     stop,
+    restart,
+    restarting,
     canManage: port !== null,
   };
 }

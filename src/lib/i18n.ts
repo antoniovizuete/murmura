@@ -260,6 +260,9 @@ const es = {
     notResponding: "No responde en la URL configurada.",
     stop: "Parar",
     start: "Arrancar",
+    restart: "Reiniciar",
+    restartHint: "Detiene el servidor (aunque no lo arrancara la app) y lo vuelve a arrancar desde aquí, con sus logs.",
+    stopExternalHint: "Este servidor no lo arrancó la app: se detendrá igualmente.",
     noActivity: "Sin actividad.",
     onlyManaged:
       "Sin actividad. Si arrancas el servidor a mano, añade `2>&1 | tee -a ~/Library/Application\\ Support/io.github.antoniovizuete.murmura/logs/server.log` para ver sus logs aquí.",
@@ -517,6 +520,9 @@ const en: Strings = {
     notResponding: "Not responding at the configured URL.",
     stop: "Stop",
     start: "Start",
+    restart: "Restart",
+    restartHint: "Stops the server (even if the app didn't start it) and starts it again from here, with its logs.",
+    stopExternalHint: "The app didn't start this server: it will be stopped anyway.",
     noActivity: "No activity.",
     onlyManaged:
       "No activity. If you start the server by hand, append `2>&1 | tee -a ~/Library/Application\\ Support/io.github.antoniovizuete.murmura/logs/server.log` to see its logs here.",
