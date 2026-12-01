@@ -1,4 +1,5 @@
 mod generations;
+mod projects;
 mod references;
 mod runtime;
 
@@ -14,6 +15,7 @@ use std::{
 use references::Reference;
 use rusqlite::Connection;
 use generations::{ExportItem, Generation};
+use projects::{Project, Segment, SegmentInput};
 use tauri::{
     ipc::{InvokeBody, Request, Response},
     AppHandle, Emitter, Manager, RunEvent, State,
@@ -127,6 +129,46 @@ fn delete_generations(db: State<Db>, ids: Vec<i64>) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn list_projects(db: State<Db>) -> Result<Vec<Project>, String> {
+    projects::list(&*lock(&db.0)?)
+}
+
+#[tauri::command]
+fn create_project(db: State<Db>, name: String, settings: String) -> Result<Project, String> {
+    projects::create(&*lock(&db.0)?, &name, &settings)
+}
+
+#[tauri::command]
+fn update_project(db: State<Db>, id: i64, name: String, settings: String) -> Result<Project, String> {
+    projects::update(&*lock(&db.0)?, id, &name, &settings)
+}
+
+#[tauri::command]
+fn delete_project(db: State<Db>, id: i64) -> Result<(), String> {
+    projects::delete(&*lock(&db.0)?, id)
+}
+
+#[tauri::command]
+fn list_segments(db: State<Db>, project_id: i64) -> Result<Vec<Segment>, String> {
+    projects::list_segments(&*lock(&db.0)?, project_id)
+}
+
+#[tauri::command]
+fn save_segments(db: State<Db>, project_id: i64, segments: Vec<SegmentInput>) -> Result<Vec<Segment>, String> {
+    projects::save_segments(&*lock(&db.0)?, project_id, &segments)
+}
+
+#[tauri::command]
+fn choose_take(db: State<Db>, segment_id: i64, take_id: i64) -> Result<(), String> {
+    projects::choose_take(&*lock(&db.0)?, segment_id, take_id)
+}
+
+#[tauri::command]
+fn list_takes(db: State<Db>, project_id: i64) -> Result<Vec<Generation>, String> {
+    generations::list_takes(&*lock(&db.0)?, project_id)
+}
+
+#[tauri::command]
 async fn runtime_status(app: AppHandle) -> Result<runtime::Status, String> {
     let paths = runtime_paths(&app)?;
     tauri::async_runtime::spawn_blocking(move || runtime::status(&paths)).await.map_err(|e| e.to_string())
@@ -218,6 +260,14 @@ pub fn run() {
             generation_audio,
             export_generations,
             delete_generations,
+            list_projects,
+            create_project,
+            update_project,
+            delete_project,
+            list_segments,
+            save_segments,
+            choose_take,
+            list_takes,
             runtime_status,
             install_runtime,
             start_server,

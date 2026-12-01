@@ -18,15 +18,20 @@ pub struct Generation {
     pub bytes: i64,
     /// Opaque JSON with every form value used, so the UI can restore it. None for old rows.
     pub params: Option<String>,
+    /// Set for project takes (see `projects`); None for the History.
+    pub segment_id: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct NewGeneration {
     pub text: String,
     pub variant: String,
     pub voice: String,
     pub model: String,
     pub params: String,
+    #[serde(default)]
+    pub segment_id: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -52,6 +57,10 @@ pub fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     if conn.prepare("SELECT params FROM generation LIMIT 0").is_err() {
         conn.execute_batch("ALTER TABLE generation ADD COLUMN params TEXT")?;
     }
+    // v0.3 databases predate projects.
+    if conn.prepare("SELECT segment_id FROM generation LIMIT 0").is_err() {
+        conn.execute_batch("ALTER TABLE generation ADD COLUMN segment_id INTEGER")?;
+    }
     Ok(())
 }
 
@@ -65,7 +74,7 @@ pub fn split_payload(body: &[u8]) -> Result<(NewGeneration, &[u8]), String> {
     Ok((meta, &body[4 + len..]))
 }
 
-const COLUMNS: &str = "id, created_at, text, variant, voice, model, length(audio), params";
+const COLUMNS: &str = "id, created_at, text, variant, voice, model, length(audio), params, segment_id";
 
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Generation> {
     Ok(Generation {
@@ -77,6 +86,7 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Generation> {
         model: r.get(5)?,
         bytes: r.get(6)?,
         params: r.get(7)?,
+        segment_id: r.get(8)?,
     })
 }
 
@@ -84,24 +94,46 @@ pub fn add(conn: &Connection, meta: &NewGeneration, audio: &[u8]) -> Result<Gene
     if !audio.starts_with(b"RIFF") {
         return Err("El audio debe ser un WAV".into());
     }
-    conn.execute(
-        "INSERT INTO generation (text, variant, voice, model, audio, params) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        params![meta.text, meta.variant, meta.voice, meta.model, audio, meta.params],
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    tx.execute(
+        "INSERT INTO generation (text, variant, voice, model, audio, params, segment_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![meta.text, meta.variant, meta.voice, meta.model, audio, meta.params, meta.segment_id],
     )
     .map_err(|e| e.to_string())?;
-    conn.query_row(
-        &format!("SELECT {COLUMNS} FROM generation WHERE id = ?1"),
-        [conn.last_insert_rowid()],
-        row,
-    )
-    .map_err(|e| e.to_string())
+    let id = tx.last_insert_rowid();
+    // A new take becomes the chosen one: you regenerate because you didn't like the current one.
+    if let Some(segment) = meta.segment_id {
+        let changed = tx
+            .execute("UPDATE segment SET take_id = ?1 WHERE id = ?2", params![id, segment])
+            .map_err(|e| e.to_string())?;
+        if changed == 0 {
+            return Err(format!("Fragmento {segment} no encontrado"));
+        }
+    }
+    let g = tx
+        .query_row(&format!("SELECT {COLUMNS} FROM generation WHERE id = ?1"), [id], row)
+        .map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(g)
 }
 
 pub fn list(conn: &Connection) -> Result<Vec<Generation>, String> {
     let mut stmt = conn
-        .prepare(&format!("SELECT {COLUMNS} FROM generation ORDER BY id DESC"))
+        .prepare(&format!("SELECT {COLUMNS} FROM generation WHERE segment_id IS NULL ORDER BY id DESC"))
         .map_err(|e| e.to_string())?;
     let rows = stmt.query_map([], row).map_err(|e| e.to_string())?;
+    rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
+}
+
+/// Every take of a project's segments, oldest first.
+pub fn list_takes(conn: &Connection, project: i64) -> Result<Vec<Generation>, String> {
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT {COLUMNS} FROM generation
+             WHERE segment_id IN (SELECT id FROM segment WHERE project_id = ?1) ORDER BY id"
+        ))
+        .map_err(|e| e.to_string())?;
+    let rows = stmt.query_map([project], row).map_err(|e| e.to_string())?;
     rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
 }
 
@@ -138,9 +170,12 @@ pub fn delete(conn: &Connection, ids: &[i64]) -> Result<(), String> {
         return Ok(());
     }
     let placeholders = vec!["?"; ids.len()].join(",");
-    conn.execute(&format!("DELETE FROM generation WHERE id IN ({placeholders})"), params_from_iter(ids))
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    tx.execute(&format!("DELETE FROM generation WHERE id IN ({placeholders})"), params_from_iter(ids))
         .map_err(|e| e.to_string())?;
-    Ok(())
+    tx.execute(&format!("UPDATE segment SET take_id = NULL WHERE take_id IN ({placeholders})"), params_from_iter(ids))
+        .map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -150,6 +185,7 @@ mod tests {
     fn db() -> Connection {
         let conn = Connection::open_in_memory().unwrap();
         migrate(&conn).unwrap();
+        crate::projects::migrate(&conn).unwrap();
         conn
     }
 
@@ -160,6 +196,7 @@ mod tests {
             voice: "Marta".into(),
             model: "m".into(),
             params: r#"{"seed":"7"}"#.into(),
+            segment_id: None,
         }
     }
 
@@ -197,7 +234,9 @@ mod tests {
         .unwrap();
         migrate(&conn).unwrap();
         migrate(&conn).unwrap(); // idempotent
+        crate::projects::migrate(&conn).unwrap();
         assert_eq!(list(&conn).unwrap()[0].params, None);
+        assert_eq!(list(&conn).unwrap()[0].segment_id, None);
         add(&conn, &meta("new"), b"RIFF").unwrap();
     }
 
@@ -227,5 +266,14 @@ mod tests {
     #[test]
     fn rejects_non_wav() {
         assert!(add(&db(), &meta("x"), b"ID3-mp3").is_err());
+    }
+
+    #[test]
+    fn take_for_missing_segment_is_rejected_and_not_stored() {
+        let conn = db();
+        let m = NewGeneration { segment_id: Some(42), ..meta("x") };
+        assert!(add(&conn, &m, b"RIFF").is_err());
+        let n: i64 = conn.query_row("SELECT count(*) FROM generation", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 0);
     }
 }
