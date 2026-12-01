@@ -37,6 +37,7 @@ export default defineConfig({
               { text: "Clonar voz", link: "/guide/clone-voice" },
               { text: "Voces predefinidas", link: "/guide/preset-voices" },
               { text: "Diseñar voz", link: "/guide/voice-design" },
+              { text: "Proyectos", link: "/guide/projects" },
             ],
           },
           {
@@ -79,6 +80,7 @@ export default defineConfig({
               { text: "Clone a voice", link: "/en/guide/clone-voice" },
               { text: "Preset voices", link: "/en/guide/preset-voices" },
               { text: "Design a voice", link: "/en/guide/voice-design" },
+              { text: "Projects", link: "/en/guide/projects" },
             ],
           },
           {

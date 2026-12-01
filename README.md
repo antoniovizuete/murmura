@@ -9,6 +9,7 @@ macOS desktop app for Qwen3-TTS on Apple Silicon: clone a voice, use a preset vo
 - **Clone voice**: Qwen3-TTS Base, from a 5–15 s reference clip and its transcript.
 - **Preset voice**: Qwen3-TTS CustomVoice, 9 voices with emotion/style instructions.
 - **Design voice**: Qwen3-TTS VoiceDesign, a voice from a text description.
+- **Projects**: split a long text into segments, generate them in a queue, regenerate only the ones that fail, and export numbered or joined WAVs.
 - History with every option and seed, A/B takes, streaming, audio trimming.
 
 Requires an Apple Silicon Mac with macOS 13 or later. The UI is available in English and Spanish.
