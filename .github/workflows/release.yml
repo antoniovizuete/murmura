@@ -27,6 +27,8 @@ jobs:
       - run: pnpm test
       # Ad-hoc signed (tauri.conf.json signingIdentity "-"); no Developer ID / notarization yet.
       - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Murmura ${{ github.ref_name }}
