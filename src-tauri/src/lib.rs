@@ -163,6 +163,19 @@ fn choose_take(db: State<Db>, segment_id: i64, take_id: i64) -> Result<(), Strin
     projects::choose_take(&*lock(&db.0)?, segment_id, take_id)
 }
 
+/// Returns the files written.
+#[tauri::command]
+fn export_project(
+    db: State<Db>,
+    project_id: i64,
+    dir: PathBuf,
+    numbered: bool,
+    joined: bool,
+    gap_ms: u32,
+) -> Result<Vec<PathBuf>, String> {
+    projects::export(&*lock(&db.0)?, project_id, &dir, numbered, joined, gap_ms)
+}
+
 #[tauri::command]
 fn list_takes(db: State<Db>, project_id: i64) -> Result<Vec<Generation>, String> {
     generations::list_takes(&*lock(&db.0)?, project_id)
@@ -268,6 +281,7 @@ pub fn run() {
             save_segments,
             choose_take,
             list_takes,
+            export_project,
             runtime_status,
             install_runtime,
             start_server,

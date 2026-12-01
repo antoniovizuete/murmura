@@ -1,7 +1,11 @@
 //! Projects: a text split into ordered segments, each with its own takes (rows in `generation`).
 //! There is no `PRAGMA foreign_keys`, so cascades are explicit deletes inside a transaction.
 
-use std::collections::HashSet;
+use std::{
+    collections::HashSet,
+    fs,
+    path::{Path, PathBuf},
+};
 
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
@@ -174,6 +178,137 @@ pub fn choose_take(conn: &Connection, segment: i64, take: i64) -> Result<(), Str
     Ok(())
 }
 
+/// A parsed WAV: the raw `fmt ` chunk body (any encoding) and the sample bytes.
+#[derive(Debug, PartialEq)]
+struct Wav {
+    fmt: Vec<u8>,
+    data: Vec<u8>,
+}
+
+impl Wav {
+    fn sample_rate(&self) -> u32 {
+        u32::from_le_bytes(self.fmt[4..8].try_into().unwrap())
+    }
+    fn block_align(&self) -> usize {
+        u16::from_le_bytes(self.fmt[12..14].try_into().unwrap()) as usize
+    }
+}
+
+/// Walks the RIFF chunks: the server's WAVs aren't guaranteed to have the canonical 44-byte header.
+fn parse_wav(bytes: &[u8]) -> Result<Wav, String> {
+    if bytes.len() < 12 || &bytes[..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
+        return Err("No es un WAV".into());
+    }
+    let (mut fmt, mut data, mut at) = (None, None, 12);
+    while at + 8 <= bytes.len() {
+        let id = &bytes[at..at + 4];
+        let size = u32::from_le_bytes(bytes[at + 4..at + 8].try_into().unwrap()) as usize;
+        let body = bytes.get(at + 8..at + 8 + size).unwrap_or(&bytes[at + 8..]); // tolerate a truncated last chunk
+        match id {
+            b"fmt " => fmt = Some(body.to_vec()),
+            b"data" => data = Some(body.to_vec()),
+            _ => {}
+        }
+        at += 8 + size + size % 2;
+    }
+    match (fmt, data) {
+        (Some(fmt), Some(data)) if fmt.len() >= 16 => Ok(Wav { fmt, data }),
+        _ => Err("WAV sin cabecera fmt o sin datos".into()),
+    }
+}
+
+fn write_wav(fmt: &[u8], data: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(20 + fmt.len() + data.len() + 1);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&((4 + 8 + fmt.len() + 8 + data.len() + data.len() % 2) as u32).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&(fmt.len() as u32).to_le_bytes());
+    out.extend_from_slice(fmt);
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    out.extend_from_slice(data);
+    if data.len() % 2 == 1 {
+        out.push(0);
+    }
+    out
+}
+
+/// Concatenates WAVs of the same format with `gap_ms` of silence between them.
+fn join_wavs(parts: &[Wav], gap_ms: u32) -> Result<Vec<u8>, String> {
+    let first = parts.first().ok_or("No hay audios que unir")?;
+    if let Some(i) = parts.iter().position(|w| w.fmt[..16] != first.fmt[..16]) {
+        return Err(format!("El fragmento {} tiene otro formato de audio", i + 1));
+    }
+    let frames = first.sample_rate() as usize * gap_ms as usize / 1000;
+    // 8-bit PCM is unsigned (silence = 128); everything else is signed or float (silence = 0).
+    let bits = u16::from_le_bytes(first.fmt[14..16].try_into().unwrap());
+    let silence = vec![if bits == 8 { 128 } else { 0 }; frames * first.block_align()];
+    let mut data = Vec::new();
+    for (i, w) in parts.iter().enumerate() {
+        if i > 0 {
+            data.extend_from_slice(&silence);
+        }
+        data.extend_from_slice(&w.data);
+    }
+    Ok(write_wav(&first.fmt, &data))
+}
+
+/// "Diseño de voz: capítulo 1" → "diseno-de-voz-capitulo-1"
+fn slug(name: &str) -> String {
+    let folded: String = name
+        .to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'á' | 'à' | 'â' | 'ä' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'ö' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
+            'ñ' => 'n',
+            'ç' => 'c',
+            c if c.is_ascii_alphanumeric() => c,
+            _ => '-',
+        })
+        .collect();
+    let s = folded.split('-').filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
+    if s.is_empty() { "proyecto".into() } else { s }
+}
+
+/// Writes `slug-01.wav…` (numbered) and/or `slug.wav` (joined) into `dir`. Returns the files written.
+pub fn export(conn: &Connection, project: i64, dir: &Path, numbered: bool, joined: bool, gap_ms: u32) -> Result<Vec<PathBuf>, String> {
+    let name = slug(&get(conn, project)?.name);
+    let segments = list_segments(conn, project)?;
+    if segments.is_empty() {
+        return Err("El proyecto no tiene fragmentos".into());
+    }
+    let audios = segments
+        .iter()
+        .enumerate()
+        .map(|(i, s)| match s.take_id {
+            Some(take) => crate::generations::audio(conn, take),
+            None => Err(format!("El fragmento {} aún no tiene audio", i + 1)),
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+
+    let write = |file: String, bytes: &[u8]| {
+        let path = dir.join(file);
+        fs::write(&path, bytes).map_err(|e| format!("No se pudo escribir {}: {e}", path.display()))?;
+        Ok::<_, String>(path)
+    };
+    let mut written = Vec::new();
+    if joined {
+        let parts = audios.iter().map(|a| parse_wav(a)).collect::<Result<Vec<_>, _>>()?;
+        written.push(write(format!("{name}.wav"), &join_wavs(&parts, gap_ms)?)?);
+    }
+    if numbered {
+        let width = audios.len().to_string().len().max(2);
+        for (i, audio) in audios.iter().enumerate() {
+            written.push(write(format!("{name}-{:0width$}.wav", i + 1), audio)?);
+        }
+    }
+    Ok(written)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,6 +327,10 @@ mod tests {
     }
 
     fn take(conn: &Connection, segment: i64, text: &str) -> i64 {
+        take_audio(conn, segment, text, b"RIFF")
+    }
+
+    fn take_audio(conn: &Connection, segment: i64, text: &str, wav: &[u8]) -> i64 {
         let meta = NewGeneration {
             text: text.into(),
             variant: "base".into(),
@@ -200,7 +339,7 @@ mod tests {
             params: "{}".into(),
             segment_id: Some(segment),
         };
-        generations::add(conn, &meta, b"RIFF").unwrap().id
+        generations::add(conn, &meta, wav).unwrap().id
     }
 
     fn texts(segs: &[Segment]) -> Vec<&str> {
@@ -280,5 +419,76 @@ mod tests {
         assert_eq!(list_segments(&conn, p).unwrap()[0].take_id, None, "deleted chosen take is unset");
         assert_eq!(generations::list_takes(&conn, p).unwrap().len(), 2);
         assert!(generations::list(&conn).unwrap().is_empty(), "takes stay out of History");
+    }
+
+    /// 16-bit mono PCM `fmt ` body at `rate`.
+    fn fmt16(rate: u32) -> Vec<u8> {
+        let mut f = vec![1, 0, 1, 0];
+        f.extend_from_slice(&rate.to_le_bytes());
+        f.extend_from_slice(&(rate * 2).to_le_bytes());
+        f.extend_from_slice(&[2, 0, 16, 0]);
+        f
+    }
+
+    #[test]
+    fn parse_wav_skips_extra_chunks() {
+        let canonical = write_wav(&fmt16(1000), &[1, 2, 3, 4]);
+        assert_eq!(canonical.len(), 48);
+        assert_eq!(parse_wav(&canonical).unwrap(), Wav { fmt: fmt16(1000), data: vec![1, 2, 3, 4] });
+
+        // LIST chunk (odd size → padded) before fmt/data, as some encoders write.
+        let mut odd = b"RIFF\0\0\0\0WAVELIST\x03\0\0\0abc\0".to_vec();
+        odd.extend_from_slice(&canonical[12..]);
+        assert_eq!(parse_wav(&odd).unwrap().data, [1, 2, 3, 4]);
+
+        assert!(parse_wav(b"ID3...").is_err());
+        assert!(parse_wav(b"RIFF\0\0\0\0WAVE").is_err());
+    }
+
+    #[test]
+    fn join_wavs_inserts_silence_and_checks_format() {
+        let a = Wav { fmt: fmt16(1000), data: vec![1, 1] };
+        let b = Wav { fmt: fmt16(1000), data: vec![2, 2, 2, 2] };
+        let joined = parse_wav(&join_wavs(&[a, b], 3).unwrap()).unwrap();
+        // 3 ms at 1 kHz = 3 frames × 2 bytes of silence.
+        assert_eq!(joined.data, [1, 1, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2]);
+
+        let c = Wav { fmt: fmt16(1000), data: vec![1, 1] };
+        let d = Wav { fmt: fmt16(2000), data: vec![2, 2] };
+        assert!(join_wavs(&[c, d], 0).unwrap_err().contains("fragmento 2"));
+        assert!(join_wavs(&[], 0).is_err());
+    }
+
+    #[test]
+    fn slug_folds_accents_and_never_empties() {
+        assert_eq!(slug("Diseño de voz: capítulo 1"), "diseno-de-voz-capitulo-1");
+        assert_eq!(slug("../../etc"), "etc");
+        assert_eq!(slug("¡¿?!"), "proyecto");
+    }
+
+    #[test]
+    fn export_writes_numbered_and_joined_files() {
+        let conn = db();
+        let p = create(&conn, "Mi Libro", "{}").unwrap().id;
+        let s = save_segments(&conn, p, &[input(None, "a"), input(None, "b")]).unwrap();
+        let wa = write_wav(&fmt16(1000), &[1, 1]);
+        let wb = write_wav(&fmt16(1000), &[2, 2]);
+        take_audio(&conn, s[0].id, "a", &wa);
+
+        let dir = std::env::temp_dir().join(format!("murmura-export-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let err = export(&conn, p, &dir, true, true, 1).unwrap_err();
+        assert!(err.contains("fragmento 2"), "{err}");
+
+        take_audio(&conn, s[1].id, "b", &wb);
+        let files = export(&conn, p, &dir, true, true, 1).unwrap();
+        let names: Vec<_> = files.iter().map(|f| f.file_name().unwrap().to_str().unwrap()).collect();
+        assert_eq!(names, ["mi-libro.wav", "mi-libro-01.wav", "mi-libro-02.wav"]);
+        assert_eq!(fs::read(dir.join("mi-libro-02.wav")).unwrap(), wb);
+        assert_eq!(parse_wav(&fs::read(dir.join("mi-libro.wav")).unwrap()).unwrap().data, [1, 1, 0, 0, 2, 2]);
+
+        let empty = create(&conn, "vacío", "{}").unwrap().id;
+        assert!(export(&conn, empty, &dir, true, false, 0).is_err());
     }
 }
