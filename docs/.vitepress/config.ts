@@ -18,30 +18,30 @@ export default defineConfig({
       description: "Clona voces, usa voces predefinidas o diseña voces nuevas con Qwen3-TTS en tu Mac.",
       themeConfig: {
         nav: [
-          { text: "Guía", link: "/guia/instalacion" },
+          { text: "Guía", link: "/guide/install" },
           { text: "Descargar", link: `${repo}/releases/latest` },
         ],
         sidebar: [
           {
             text: "Empezar",
             items: [
-              { text: "Instalación", link: "/guia/instalacion" },
-              { text: "Primeros pasos", link: "/guia/primeros-pasos" },
+              { text: "Instalación", link: "/guide/install" },
+              { text: "Primeros pasos", link: "/guide/getting-started" },
             ],
           },
           {
             text: "Modos",
             items: [
-              { text: "Clonar voz", link: "/guia/clonar-voz" },
-              { text: "Voces predefinidas", link: "/guia/voces-predefinidas" },
-              { text: "Diseñar voz", link: "/guia/disenar-voz" },
+              { text: "Clonar voz", link: "/guide/clone-voice" },
+              { text: "Voces predefinidas", link: "/guide/preset-voices" },
+              { text: "Diseñar voz", link: "/guide/voice-design" },
             ],
           },
           {
             text: "Más",
             items: [
-              { text: "Opciones avanzadas", link: "/guia/opciones-avanzadas" },
-              { text: "Solución de problemas", link: "/guia/problemas" },
+              { text: "Opciones avanzadas", link: "/guide/advanced" },
+              { text: "Solución de problemas", link: "/guide/troubleshooting" },
             ],
           },
         ],

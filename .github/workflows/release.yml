@@ -43,6 +43,6 @@ jobs:
             xattr -dr com.apple.quarantine /Applications/Murmura.app
             ```
 
-            Full guide: https://antoniovizuete.github.io/murmura/en/guide/install · Guía en español: https://antoniovizuete.github.io/murmura/guia/instalacion
+            Full guide: https://antoniovizuete.github.io/murmura/en/guide/install · Guía en español: https://antoniovizuete.github.io/murmura/guide/install
           releaseDraft: false
           prerelease: false

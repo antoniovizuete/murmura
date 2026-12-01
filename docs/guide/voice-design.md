@@ -16,5 +16,5 @@ Cuanto más concreta, más predecible. Las descripciones en inglés suelen dar m
 
 Cada generación sale con una voz algo distinta, aunque la descripción sea la misma. Para repetir una exacta:
 
-- Fija la **Seed** en [Opciones avanzadas](./opciones-avanzadas): misma seed, misma descripción y mismo texto = mismo audio.
-- O guarda un fragmento del resultado como voz en **Voces** y úsalo para [clonarla](./clonar-voz) con otros textos.
+- Fija la **Seed** en [Opciones avanzadas](./advanced): misma seed, misma descripción y mismo texto = mismo audio.
+- O guarda un fragmento del resultado como voz en **Voces** y úsalo para [clonarla](./clone-voice) con otros textos.

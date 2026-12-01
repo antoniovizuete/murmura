@@ -14,7 +14,7 @@ A partir de ahí, la app arranca el servidor al abrirse y lo para al cerrarse. P
 
 ## 2. Generar el primer audio
 
-1. Ve a **Generar** y elige un modo: [Clonar voz](./clonar-voz), [Voz predefinida](./voces-predefinidas) o [Diseñar voz](./disenar-voz).
+1. Ve a **Generar** y elige un modo: [Clonar voz](./clone-voice), [Voz predefinida](./preset-voices) o [Diseñar voz](./voice-design).
 2. Escribe el texto en el recuadro inferior.
 3. Pulsa **Generar**.
 

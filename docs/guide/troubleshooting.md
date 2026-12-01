@@ -2,7 +2,7 @@
 
 ## macOS no deja abrir la app
 
-Ver [Primer arranque](./instalacion#primer-arranque-aviso-de-macos).
+Ver [Primer arranque](./install#primer-arranque-aviso-de-macos).
 
 ## «El servidor no responde»
 
@@ -12,17 +12,26 @@ Ver [Primer arranque](./instalacion#primer-arranque-aviso-de-macos).
 
 Si otro programa ya ocupa ese puerto, cambia el puerto en la URL.
 
+### Ver los logs de un servidor arrancado a mano
+
+La app muestra todo lo que se escribe en `logs/server.log`, dentro de su carpeta de datos. Si arrancas el servidor desde la terminal, redirige su salida a ese fichero:
+
+```bash
+~/Library/Application\ Support/io.github.antoniovizuete.murmura/venv/bin/python -m mlx_audio.server --port 8000 2>&1 \
+  | tee -a ~/Library/Application\ Support/io.github.antoniovizuete.murmura/logs/server.log
+```
+
 ## La primera generación tarda mucho
 
 Se está descargando el modelo (de 1 a 4 GB). Solo pasa la primera vez con cada modelo.
 
 ## El audio clonado empieza con trozos de la referencia
 
-El audio de referencia termina de golpe o la transcripción no coincide. Ver [Consejos para un buen audio de referencia](./clonar-voz#consejos-para-un-buen-audio-de-referencia).
+El audio de referencia termina de golpe o la transcripción no coincide. Ver [Consejos para un buen audio de referencia](./clone-voice#consejos-para-un-buen-audio-de-referencia).
 
 ## El audio se corta antes de terminar el texto
 
-Sube **Max tokens** en [Opciones avanzadas](./opciones-avanzadas).
+Sube **Max tokens** en [Opciones avanzadas](./advanced).
 
 ## La voz se traba, repite o inventa sonidos
 

@@ -11,7 +11,7 @@ Usa el modelo **CustomVoice** de Qwen3-TTS, que trae 9 voces:
 | Ono_Anna | japonés |
 | Sohee | coreano |
 
-Todas pueden hablar los demás idiomas, pero suenan más naturales en el suyo. Ninguna es nativa en castellano: para eso, [clona una voz](./clonar-voz).
+Todas pueden hablar los demás idiomas, pero suenan más naturales en el suyo. Ninguna es nativa en castellano: para eso, [clona una voz](./clone-voice).
 
 ## Emoción o estilo
 
