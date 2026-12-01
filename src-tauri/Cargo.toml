@@ -1,6 +1,6 @@
 [package]
 name = "murmura"
-version = "0.3.1"
+version = "0.4.0"
 description = "Murmura: Qwen3-TTS desktop app on mlx-audio"
 authors = ["Antonio Vizuete"]
 edition = "2024"
