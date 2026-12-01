@@ -1,0 +1,116 @@
+import { ChevronRight } from "lucide-react";
+import type { Page } from "@/App";
+import { Field, SimpleSelect } from "@/components/formFields";
+import { Section } from "@/components/Section";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import type { GenerateForm } from "@/lib/generateForm";
+import { t } from "@/lib/i18n";
+import { languagesFor, modelLabel, SPEAKERS, VARIANTS, type Variant } from "@/lib/qwen";
+import type { Reference } from "@/lib/references";
+
+type Props = {
+  form: GenerateForm;
+  onFormChange: (update: (f: GenerateForm) => GenerateForm) => void;
+  references: Reference[];
+  model: string;
+  onNavigate: (p: Page) => void;
+};
+
+/** Mode tabs plus the voice for that mode (reference, preset speaker + style, or design description). */
+export function VoiceFields({ form, onFormChange, references, model, onNavigate }: Props) {
+  const s = t();
+  const g = s.generate;
+  const { variant } = form;
+  const set = (patch: Partial<GenerateForm>) => onFormChange((f) => ({ ...f, ...patch }));
+  const selectedRef = references.find((r) => String(r.id) === form.refId);
+
+  function changeVariant(v: Variant) {
+    // Dialects only exist for CustomVoice.
+    onFormChange((f) => ({
+      ...f,
+      variant: v,
+      language: languagesFor(v).some(([id]) => id === f.language) ? f.language : "auto",
+    }));
+  }
+
+  return (
+    <Section
+      title={g.voice}
+      description={s.variants[variant].description}
+      action={<Badge variant="outline">{modelLabel(model)}</Badge>}
+    >
+      <Tabs value={variant} onValueChange={(v) => changeVariant(v as Variant)}>
+        <TabsList className="w-full">
+          {VARIANTS.map((v) => (
+            <TabsTrigger key={v} value={v}>
+              {s.variants[v].label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+
+      {variant === "base" &&
+        (references.length === 0 ? (
+          <button
+            type="button"
+            onClick={() => onNavigate("voices")}
+            className="flex items-center justify-between rounded-lg border border-dashed px-4 py-3 text-left text-sm hover:bg-muted/50"
+          >
+            <span>
+              <span className="font-medium">{g.noVoices}</span>{" "}
+              <span className="text-muted-foreground">{g.addOne}</span>
+            </span>
+            <ChevronRight className="size-4 text-muted-foreground" />
+          </button>
+        ) : (
+          <Field label={g.referenceVoice}>
+            <SimpleSelect
+              value={form.refId}
+              onChange={(refId) => set({ refId })}
+              placeholder={form.refId ? g.voiceGone : g.pickVoice}
+              options={references.map((r) => [String(r.id), r.name] as const)}
+            />
+            {selectedRef && (
+              <p className="line-clamp-2 text-xs text-muted-foreground italic">«{selectedRef.refText}»</p>
+            )}
+          </Field>
+        ))}
+
+      {variant === "custom_voice" && (
+        <div className="grid grid-cols-2 gap-4">
+          <Field label={g.voice}>
+            <SimpleSelect
+              value={form.speaker}
+              onChange={(speaker) => set({ speaker })}
+              placeholder={g.pickVoice}
+              options={SPEAKERS.map((sp) => [sp.id, `${sp.id.replace("_", " ")} · ${s.languages[sp.lang]}`] as const)}
+            />
+          </Field>
+          <Field label={g.style} htmlFor="style">
+            <Input
+              id="style"
+              placeholder={g.stylePlaceholder}
+              value={form.styleInstruct}
+              onChange={(e) => set({ styleInstruct: e.target.value })}
+            />
+          </Field>
+        </div>
+      )}
+
+      {variant === "voice_design" && (
+        <Field label={g.description} htmlFor="design">
+          <Textarea
+            id="design"
+            rows={3}
+            placeholder={g.descriptionPlaceholder}
+            value={form.voiceDescription}
+            onChange={(e) => set({ voiceDescription: e.target.value })}
+          />
+        </Field>
+      )}
+    </Section>
+  );
+}
