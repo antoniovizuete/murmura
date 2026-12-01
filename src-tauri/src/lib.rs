@@ -3,9 +3,12 @@ mod references;
 mod runtime;
 
 use std::{
+    fs,
+    io::Write,
     path::PathBuf,
     process::Child,
-    sync::{Mutex, MutexGuard},
+    sync::{Arc, Mutex, MutexGuard},
+    thread,
 };
 
 use references::Reference;
@@ -154,9 +157,16 @@ fn start_server(app: AppHandle, server: State<Server>, port: u16) -> Result<(), 
     if server_alive(&mut slot) {
         return Ok(());
     }
-    let emitter = app.clone();
-    *slot = Some(runtime::spawn_server(&runtime_paths(&app)?, port, move |line| {
-        let _ = emitter.emit("server-log", line);
+    // Output goes to the log file; the follower thread started in `setup` emits it to the UI.
+    let paths = runtime_paths(&app)?;
+    let log_path = paths.server_log();
+    fs::create_dir_all(log_path.parent().unwrap_or(&paths.root)).map_err(|e| e.to_string())?;
+    // shortcut: truncated on every start instead of rotated, fine while one session's log stays small.
+    let log = Arc::new(Mutex::new(fs::File::create(&log_path).map_err(|e| e.to_string())?));
+    *slot = Some(runtime::spawn_server(&paths, port, move |line| {
+        if let Ok(mut f) = log.lock() {
+            let _ = writeln!(f, "{line}");
+        }
     })?);
     Ok(())
 }
@@ -185,6 +195,13 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             app.manage(Db(Mutex::new(references::open(&dir.join("references.db"))?)));
+            let log_path = runtime::Paths { root: dir }.server_log();
+            let handle = app.handle().clone();
+            thread::spawn(move || {
+                runtime::follow_log(&log_path, |line| {
+                    let _ = handle.emit("server-log", line);
+                })
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

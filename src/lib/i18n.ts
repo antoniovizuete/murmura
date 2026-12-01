@@ -214,7 +214,8 @@ const es = {
     stop: "Parar",
     start: "Arrancar",
     noActivity: "Sin actividad.",
-    onlyManaged: "Solo se ven los logs del servidor que arranca la app.",
+    onlyManaged:
+      "Sin actividad. Si arrancas el servidor a mano, añade `2>&1 | tee -a ~/Library/Application\\ Support/io.github.antoniovizuete.murmura/logs/server.log` para ver sus logs aquí.",
   },
   settings: {
     language: "Idioma",
@@ -423,7 +424,8 @@ const en: Strings = {
     stop: "Stop",
     start: "Start",
     noActivity: "No activity.",
-    onlyManaged: "Only logs from the server the app starts are shown.",
+    onlyManaged:
+      "No activity. If you start the server by hand, append `2>&1 | tee -a ~/Library/Application\\ Support/io.github.antoniovizuete.murmura/logs/server.log` to see its logs here.",
   },
   settings: {
     language: "Language",

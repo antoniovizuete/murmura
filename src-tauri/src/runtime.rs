@@ -3,10 +3,11 @@
 
 use std::{
     fs,
-    io::{BufRead, BufReader, Read},
+    io::{BufRead, BufReader, Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     thread,
+    time::Duration,
 };
 
 use serde::Serialize;
@@ -28,6 +29,10 @@ impl Paths {
     }
     fn python(&self) -> PathBuf {
         self.venv().join("bin/python")
+    }
+    /// Shared by the app-started server and any server launched by hand with `| tee -a`.
+    pub fn server_log(&self) -> PathBuf {
+        self.root.join("logs/server.log")
     }
 }
 
@@ -173,6 +178,38 @@ pub fn spawn_server<F: Fn(String) + Send + Sync + Clone + 'static>(
     Ok(child)
 }
 
+/// Reads complete lines appended to `path` since `pos`; restarts from 0 if the file shrank (truncated).
+fn read_new_lines(path: &Path, pos: &mut u64, partial: &mut Vec<u8>) -> Vec<String> {
+    let Ok(mut f) = fs::File::open(path) else { return vec![] };
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+    if len < *pos {
+        *pos = 0;
+        partial.clear();
+    }
+    if len == *pos || f.seek(SeekFrom::Start(*pos)).is_err() {
+        return vec![];
+    }
+    let mut buf = Vec::new();
+    let Ok(n) = f.read_to_end(&mut buf) else { return vec![] };
+    *pos += n as u64;
+    partial.extend_from_slice(&buf);
+    let Some(last_nl) = partial.iter().rposition(|&b| b == b'\n') else { return vec![] };
+    let rest = partial.split_off(last_nl + 1);
+    let lines = String::from_utf8_lossy(partial).lines().map(str::to_owned).collect();
+    *partial = rest;
+    lines
+}
+
+/// Follows the server log from its current end, forever, so the app sees servers it didn't start too.
+pub fn follow_log<F: Fn(String)>(path: &Path, on_line: F) {
+    let mut pos = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    let mut partial = Vec::new();
+    loop {
+        thread::sleep(Duration::from_millis(500));
+        read_new_lines(path, &mut pos, &mut partial).into_iter().for_each(&on_line);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -228,6 +265,19 @@ mod tests {
         child.wait().unwrap();
         let line = rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
         assert_eq!(PathBuf::from(line), root.canonicalize().unwrap());
+    }
+
+    #[test]
+    fn read_new_lines_handles_partial_lines_and_truncation() {
+        let path = tmp("follow").join("server.log");
+        let (mut pos, mut partial) = (0, Vec::new());
+        assert!(read_new_lines(&path, &mut pos, &mut partial).is_empty());
+        fs::write(&path, "a\nb").unwrap();
+        assert_eq!(read_new_lines(&path, &mut pos, &mut partial), ["a"]);
+        fs::write(&path, "a\nbc\n").unwrap();
+        assert_eq!(read_new_lines(&path, &mut pos, &mut partial), ["bc"]);
+        fs::write(&path, "new\n").unwrap();
+        assert_eq!(read_new_lines(&path, &mut pos, &mut partial), ["new"]);
     }
 
     #[test]
