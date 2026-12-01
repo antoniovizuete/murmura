@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+.claude/**
+.wiz/**
+.codex/**
+.mdkb/**
+docs/.vitepress/cache
+docs/.vitepress/dist

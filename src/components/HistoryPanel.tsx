@@ -18,14 +18,17 @@ import {
   saveGenerationsToFolder,
   type Generation,
 } from "@/lib/generations";
-import { VARIANTS } from "@/lib/qwen";
+import { t } from "@/lib/i18n";
+import type { Variant } from "@/lib/qwen";
 
 type Props = { generations: Generation[]; onChange: () => Promise<void>; onRestore: (g: Generation) => void };
 
-const dateFormat = new Intl.DateTimeFormat("es-ES", { dateStyle: "short", timeStyle: "short" });
-const variantLabel = (v: string) => VARIANTS.find((x) => x.id === v)?.label ?? v;
+const variantLabel = (v: string) => t().variants[v as Variant]?.label ?? v;
 
 export function HistoryPanel({ generations, onChange, onRestore }: Props) {
+  const s = t();
+  const h = s.history;
+  const dateFormat = new Intl.DateTimeFormat(s.dateLocale, { dateStyle: "short", timeStyle: "short" });
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [status, setStatus] = useState("");
   const [trimming, setTrimming] = useState<Generation | null>(null);
@@ -49,26 +52,25 @@ export function HistoryPanel({ generations, onChange, onRestore }: Props) {
       const message = await action();
       if (message) setStatus(message);
     } catch (e) {
-      setStatus(`Error: ${e instanceof Error ? e.message : String(e)}`);
+      setStatus(s.common.error(e instanceof Error ? e.message : String(e)));
     }
   }
 
   const downloadOne = (g: Generation) =>
     run(async () => {
       const path = await saveGeneration(g);
-      return path && `Guardado en ${path}`;
+      return path && s.common.savedAt(path);
     });
 
   const downloadChosen = () =>
     run(async () => {
       const dir = await saveGenerationsToFolder(chosen);
-      return dir && `${chosen.length} audios guardados en ${dir}`;
+      return dir && h.savedMany(chosen.length, dir);
     });
 
   const remove = (gs: Generation[]) =>
     run(async () => {
-      const what = gs.length === 1 ? "este audio" : `${gs.length} audios`;
-      if (!(await ask(`¿Eliminar ${what} del historial? No se puede deshacer.`, { kind: "warning" }))) return;
+      if (!(await ask(h.confirmDelete(gs.length), { kind: "warning" }))) return;
       await deleteGenerations(gs.map((g) => g.id));
       setSelected((s) => new Set([...s].filter((id) => !gs.some((g) => g.id === id))));
       if (trimming && gs.some((g) => g.id === trimming.id)) setTrimming(null);
@@ -77,11 +79,11 @@ export function HistoryPanel({ generations, onChange, onRestore }: Props) {
 
   if (generations.length === 0) {
     return (
-      <Section title="Audios generados">
+      <Section title={h.title}>
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-10 text-center">
           <History className="size-6 text-muted-foreground" />
-          <p className="text-sm font-medium">Aún no hay audios</p>
-          <p className="text-sm text-muted-foreground">Cada audio que generes se guardará aquí.</p>
+          <p className="text-sm font-medium">{h.empty}</p>
+          <p className="text-sm text-muted-foreground">{h.emptyHint}</p>
         </div>
       </Section>
     );
@@ -92,7 +94,7 @@ export function HistoryPanel({ generations, onChange, onRestore }: Props) {
       {trimming && (
         <AudioTrimmer
           key={trimming.id}
-          title="Recortar audio"
+          title={h.trimTitle}
           note={`«${trimming.text}»`}
           load={() => generationAudio(trimming.id).then((b) => b.arrayBuffer())}
           onSave={async (wav) => {
@@ -103,19 +105,19 @@ export function HistoryPanel({ generations, onChange, onRestore }: Props) {
         />
       )}
       <Section
-        title="Audios generados"
-        description={`${generations.length} en total`}
+        title={h.title}
+        description={h.total(generations.length)}
         action={
           chosen.length > 0 && (
             <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground tabular-nums">{chosen.length} seleccionados</span>
+              <span className="text-xs text-muted-foreground tabular-nums">{h.selected(chosen.length)}</span>
               <Button variant="outline" size="sm" onClick={downloadChosen}>
                 <Download className="size-4" />
-                Descargar
+                {s.common.download}
               </Button>
               <Button variant="outline" size="sm" className="text-destructive" onClick={() => remove(chosen)}>
                 <Trash2 className="size-4" />
-                Eliminar
+                {s.common.delete}
               </Button>
             </div>
           )
@@ -128,17 +130,17 @@ export function HistoryPanel({ generations, onChange, onRestore }: Props) {
               <TableRow>
                 <TableHead className="w-10">
                   <Checkbox
-                    aria-label="Seleccionar todos"
+                    aria-label={h.selectAll}
                     checked={allSelected ? true : chosen.length > 0 ? "indeterminate" : false}
                     onCheckedChange={(c) => setSelected(c === true ? new Set(generations.map((g) => g.id)) : new Set())}
                   />
                 </TableHead>
-                <TableHead className="w-32">Fecha</TableHead>
-                <TableHead>Texto</TableHead>
-                <TableHead className="w-14 text-right">Dur.</TableHead>
-                <TableHead className="w-28">Escuchar</TableHead>
+                <TableHead className="w-32">{h.date}</TableHead>
+                <TableHead>{h.text}</TableHead>
+                <TableHead className="w-14 text-right">{h.duration}</TableHead>
+                <TableHead className="w-28">{h.listen}</TableHead>
                 <TableHead className="w-36 text-right">
-                  <span className="sr-only">Acciones</span>
+                  <span className="sr-only">{h.actions}</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -147,7 +149,7 @@ export function HistoryPanel({ generations, onChange, onRestore }: Props) {
                 <TableRow key={g.id} data-state={selected.has(g.id) ? "selected" : undefined}>
                   <TableCell>
                     <Checkbox
-                      aria-label={`Seleccionar audio ${g.id}`}
+                      aria-label={h.select(g.id)}
                       checked={selected.has(g.id)}
                       onCheckedChange={(c) => toggle(g.id, c === true)}
                     />
@@ -174,7 +176,7 @@ export function HistoryPanel({ generations, onChange, onRestore }: Props) {
                     <MiniPlayer
                       key={`${g.id}-${g.bytes}`}
                       load={() => generationAudio(g.id)}
-                      label={`Reproducir audio ${g.id}`}
+                      label={h.play(g.id)}
                     />
                   </TableCell>
                   <TableCell>
@@ -183,8 +185,8 @@ export function HistoryPanel({ generations, onChange, onRestore }: Props) {
                         variant="ghost"
                         size="icon"
                         className="size-8"
-                        aria-label="Restaurar en Generar"
-                        title={g.params ? "Restaurar en Generar" : "Audio anterior a v0.2: no guarda sus opciones"}
+                        aria-label={h.restore}
+                        title={g.params ? h.restore : h.noParams}
                         disabled={!g.params}
                         onClick={() => onRestore(g)}
                       >
@@ -194,16 +196,16 @@ export function HistoryPanel({ generations, onChange, onRestore }: Props) {
                         variant="ghost"
                         size="icon"
                         className="size-8"
-                        aria-label="Recortar"
-                        title="Recortar"
+                        aria-label={s.common.trim}
+                        title={s.common.trim}
                         onClick={() => setTrimming(g)}
                       >
                         <Scissors className="size-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="size-8" aria-label="Descargar" onClick={() => downloadOne(g)}>
+                      <Button variant="ghost" size="icon" className="size-8" aria-label={s.common.download} onClick={() => downloadOne(g)}>
                         <Download className="size-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="size-8" aria-label="Eliminar" onClick={() => remove([g])}>
+                      <Button variant="ghost" size="icon" className="size-8" aria-label={s.common.delete} onClick={() => remove([g])}>
                         <Trash2 className="size-4" />
                       </Button>
                     </div>

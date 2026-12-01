@@ -8,6 +8,7 @@ import { SettingsPanel } from "@/components/SettingsPanel";
 import { useRuntime } from "@/hooks/useRuntime";
 import { DEFAULT_FORM, parseParams, type GenerateForm } from "@/lib/generateForm";
 import { listGenerations, type Generation } from "@/lib/generations";
+import { resolveLocale, setLocale, t } from "@/lib/i18n";
 import { MODELS } from "@/lib/qwen";
 import { listReferences, type Reference } from "@/lib/references";
 import { loadSettings, saveSettings, type Settings } from "@/lib/settings";
@@ -15,47 +16,23 @@ import { cn } from "@/lib/utils";
 
 export type Page = "generate" | "history" | "voices" | "runtime" | "settings";
 
-const PAGES: { id: Page; label: string; title: string; description: string; icon: LucideIcon }[] = [
-  {
-    id: "generate",
-    label: "Generar",
-    title: "Generar voz",
-    description: "Sintetiza texto clonando una voz, con una voz predefinida o diseñando una nueva.",
-    icon: AudioLines,
-  },
-  {
-    id: "history",
-    label: "Historial",
-    title: "Historial",
-    description: "Todos los audios generados: escúchalos, descárgalos o elimínalos.",
-    icon: History,
-  },
-  {
-    id: "voices",
-    label: "Voces",
-    title: "Voces de referencia",
-    description: "Audios y transcripciones guardados para clonar voces.",
-    icon: Library,
-  },
-  {
-    id: "runtime",
-    label: "Entorno",
-    title: "Entorno",
-    description: "Instalación de mlx-audio y control del servidor local.",
-    icon: Cpu,
-  },
-  {
-    id: "settings",
-    label: "Ajustes",
-    title: "Ajustes",
-    description: "Servidor y modelo usado por cada modo.",
-    icon: Settings2,
-  },
+const PAGES: { id: Page; icon: LucideIcon }[] = [
+  { id: "generate", icon: AudioLines },
+  { id: "history", icon: History },
+  { id: "voices", icon: Library },
+  { id: "runtime", icon: Cpu },
+  { id: "settings", icon: Settings2 },
 ];
+
+function initialSettings() {
+  const s = loadSettings();
+  setLocale(resolveLocale(s.language));
+  return s;
+}
 
 export default function App() {
   const [page, setPage] = useState<Page>("generate");
-  const [settings, setSettings] = useState<Settings>(() => loadSettings());
+  const [settings, setSettings] = useState<Settings>(initialSettings);
   const [references, setReferences] = useState<Reference[]>([]);
   const [generations, setGenerations] = useState<Generation[]>([]);
   const [loadError, setLoadError] = useState("");
@@ -73,6 +50,7 @@ export default function App() {
   }, [refresh, refreshGenerations]);
 
   function updateSettings(next: Settings) {
+    setLocale(resolveLocale(next.language));
     setSettings(next);
     saveSettings(next);
   }
@@ -88,7 +66,8 @@ export default function App() {
     setPage("generate");
   }
 
-  const current = PAGES.find((p) => p.id === page) ?? PAGES[0];
+  const s = t();
+  const current = s.app.pages[page];
 
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground select-none">
@@ -100,13 +79,13 @@ export default function App() {
             <AudioLines className="size-4" />
           </div>
           <div className="leading-tight">
-            <p className="text-sm font-semibold">Voice Studio</p>
+            <p className="text-sm font-semibold">Murmura</p>
             <p className="text-xs text-muted-foreground">Qwen3-TTS · MLX</p>
           </div>
         </div>
 
         <nav className="grid gap-0.5 px-2">
-          {PAGES.map(({ id, label, icon: Icon }) => (
+          {PAGES.map(({ id, icon: Icon }) => (
             <button
               key={id}
               type="button"
@@ -120,9 +99,9 @@ export default function App() {
               )}
             >
               <Icon className="size-4" />
-              {label}
+              {s.app.pages[id].label}
               {id === "generate" && generating && (
-                <Loader2 className="ml-auto size-3.5 animate-spin text-muted-foreground" aria-label="Generando" />
+                <Loader2 className="ml-auto size-3.5 animate-spin text-muted-foreground" aria-label={s.app.generating} />
               )}
               {(id === "voices" || id === "history") && (
                 <span className="ml-auto text-xs text-muted-foreground tabular-nums">
@@ -139,7 +118,7 @@ export default function App() {
           className="mt-auto flex items-center gap-2 border-t px-4 py-3 text-left text-xs text-muted-foreground hover:text-foreground"
         >
           <span className={cn("size-2 rounded-full", runtime.serverUp ? "bg-emerald-500" : "bg-red-500")} aria-hidden />
-          {runtime.serverUp ? "Servidor activo" : "Servidor detenido"}
+          {runtime.serverUp ? s.app.serverUp : s.app.serverDown}
         </button>
       </aside>
 
@@ -151,7 +130,7 @@ export default function App() {
 
         {loadError && (
           <p role="alert" className="shrink-0 px-8 pt-4 text-sm text-destructive">
-            No se pudieron cargar los datos: {loadError}
+            {s.app.loadError(loadError)}
           </p>
         )}
         {/* Hidden, not unmounted: an in-flight generation and its result survive navigation. */}

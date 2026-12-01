@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { t } from "./i18n";
 import { SAMPLE_RATE, type Variant } from "./qwen";
 
 export type Generation = {
@@ -79,7 +80,7 @@ export async function saveGeneration(g: Generation): Promise<string | null> {
 
 /** Folder dialog for several audios; the id suffix keeps names unique. Returns the folder, or null. */
 export async function saveGenerationsToFolder(gs: Generation[]): Promise<string | null> {
-  const dir = await open({ directory: true, title: "Elige una carpeta" });
+  const dir = await open({ directory: true, title: t().history.pickFolder });
   if (!dir) return null;
   await exportGenerations(
     gs.map((g) => ({ id: g.id, path: `${dir}/${suggestedFileName(g.voice, new Date(g.createdAt), `-${g.id}`)}` })),

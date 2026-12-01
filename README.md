@@ -1,51 +1,47 @@
-# MLX Voice Clone (Tauri)
+# Murmura
 
-Desktop UI to clone a voice with Qwen3-TTS Base (`mlx-community/Qwen3-TTS-12Hz-{0.6B,1.7B}-Base-bf16`).
+macOS desktop app for Qwen3-TTS on Apple Silicon: clone a voice, use a preset voice or design a new one, powered by a local [mlx-audio](https://github.com/Blaizzy/mlx-audio) server that the app installs and manages.
 
-Tauri's native file dialog returns an absolute path, which is sent as `ref_audio` to
-`POST /v1/audio/speech` (the server reads it from disk, so app and server must run on the same machine).
+**[Documentation](https://antoniovizuete.github.io/murmura/)** · **[Download](https://github.com/antoniovizuete/murmura/releases/latest)**
 
-## Run
+- **Clone voice**: Qwen3-TTS Base, from a 5–15 s reference clip and its transcript.
+- **Preset voice**: Qwen3-TTS CustomVoice, 9 voices with emotion/style instructions.
+- **Design voice**: Qwen3-TTS VoiceDesign, a voice from a text description.
+- History with every option and seed, A/B takes, streaming, audio trimming.
+
+Requires an Apple Silicon Mac with macOS 13 or later. The UI is available in English and Spanish.
+
+## Install
+
+Download the `.dmg` from [Releases](https://github.com/antoniovizuete/murmura/releases/latest) and see the [install guide](https://antoniovizuete.github.io/murmura/en/guide/install) (unsigned builds need a one-off Gatekeeper bypass).
+
+## Development
 
 ```bash
-# 1. Server (repo root)
-python -m mlx_audio.server --port 8000
-
-# 2. App
 pnpm install
 pnpm tauri dev
 ```
 
-Pick a reference clip (5-15 s works well), type its **exact** transcript, type the text to speak, and generate.
+| Script | |
+| --- | --- |
+| `pnpm test` | Vitest |
+| `pnpm typecheck` | TypeScript 7.1 (`tsc`, native) |
+| `pnpm tauri build` | Bundle `.app` + `.dmg` (arm64) |
+| `pnpm docs:dev` | Docs site (VitePress) on localhost |
+| `pnpm docs:build` | Build the docs; GitHub Actions deploys them to Pages on push to `main` |
 
-## Scripts
+Stack: Tauri 2 (Rust) + React 19 + Vite + shadcn/ui (Tailwind v4).
 
-- `pnpm test`: Vitest
-- `pnpm typecheck`: TypeScript 7.1 (`tsc`, native)
-- `pnpm tauri build`: bundle the app (`.app` + `.dmg`, ad-hoc signed, arm64)
+### How the runtime works
 
-## Sharing with another Mac
+Everything lives in `~/Library/Application Support/io.github.antoniovizuete.murmura/`: uv (official installer, only if none is found), a uv-managed Python 3.12 in `python/`, a `venv/` with `mlx-audio[tts,server]`, and `references.db` (SQLite with voices and history). On launch, if mlx-audio is installed and nothing answers on the configured localhost URL, the app starts `mlx_audio.server` and stops it on exit. Deleting that folder resets everything.
 
-The build is ad-hoc signed (no Apple Developer ID), so Gatekeeper blocks it on first launch.
-On the receiving Mac, after copying the app to `/Applications`:
-
-```bash
-xattr -dr com.apple.quarantine "/Applications/MLX Voice Clone.app"
-```
-
-or System Settings → Privacy & Security → "Open Anyway". The receiving Mac must be Apple Silicon.
-
-## Runtime (Settings → Entorno)
-
-The app installs and runs mlx-audio itself, all under `~/Library/Application Support/com.mlxaudio.voiceclone/`:
-uv (official installer, `UV_UNMANAGED_INSTALL`, only if no uv is found), a uv-managed Python 3.12 in `python/`,
-a `venv/` with `mlx-audio[tts,server]`. On launch, if mlx-audio is installed and nothing answers on the
-configured localhost URL, it starts `mlx_audio.server` and stops it on exit. Deleting that folder resets everything.
+### Building the DMG without Finder access
 
 If the `.dmg` step fails with `AppleEvent timed out` (the terminal is not allowed to script Finder), build a plain DMG:
 
 ```bash
 cd src-tauri/target/release/bundle
-STAGE=$(mktemp -d); cp -R "macos/MLX Voice Clone.app" "$STAGE/"; ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "MLX Voice Clone" -srcfolder "$STAGE" -format UDZO -ov "dmg/MLX Voice Clone_0.1.0_aarch64.dmg"
+STAGE=$(mktemp -d); cp -R macos/Murmura.app "$STAGE/"; ln -s /Applications "$STAGE/Applications"
+hdiutil create -volname Murmura -srcfolder "$STAGE" -format UDZO -ov dmg/Murmura_aarch64.dmg
 ```

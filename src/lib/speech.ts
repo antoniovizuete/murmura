@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 async function postSpeech(serverUrl: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> {
   const res = await fetch(`${serverUrl.replace(/\/+$/, "")}/v1/audio/speech`, {
     method: "POST",
@@ -7,7 +9,7 @@ async function postSpeech(serverUrl: string, body: Record<string, unknown>, sign
   });
   if (!res.ok) {
     const detail = await res.text();
-    throw new Error(`Servidor ${res.status}: ${detail || res.statusText}`);
+    throw new Error(t().errors.server(res.status, detail || res.statusText));
   }
   return res;
 }
@@ -28,7 +30,7 @@ export async function synthesizeStream(
   signal?: AbortSignal,
 ): Promise<Blob> {
   const res = await postSpeech(serverUrl, body, signal);
-  if (!res.body) throw new Error("El servidor no devolvió un stream.");
+  if (!res.body) throw new Error(t().errors.noStream);
   const reader = res.body.getReader();
   const parts: Uint8Array[] = [];
   let carry = new Uint8Array(0);

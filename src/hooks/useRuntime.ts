@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { t } from "@/lib/i18n";
 import {
   installRuntime,
   isNoiseLogLine,
@@ -49,7 +50,7 @@ export function useRuntime(serverUrl: string) {
   const start = useCallback(
     () =>
       guard(async () => {
-        if (port === null) throw new Error("Solo se puede arrancar un servidor en localhost.");
+        if (port === null) throw new Error(t().errors.localhostOnly);
         await startServer(port);
         setManaged(true);
       }),

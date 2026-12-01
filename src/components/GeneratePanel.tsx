@@ -38,6 +38,7 @@ import {
   type Generation,
   type NewGeneration,
 } from "@/lib/generations";
+import { t } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
 import { createPcmPlayer } from "@/lib/pcmPlayer";
 import {
@@ -92,7 +93,7 @@ function Help({ label, children }: { label: string; children: React.ReactNode })
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" aria-label={`Ayuda: ${label}`} className="text-muted-foreground hover:text-foreground">
+        <button type="button" aria-label={t().generate.help(label)} className="text-muted-foreground hover:text-foreground">
           <Info className="size-3.5" />
         </button>
       </TooltipTrigger>
@@ -143,6 +144,8 @@ export function GeneratePanel({
   restored,
   visible,
 }: Props) {
+  const s = t();
+  const g = s.generate;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
@@ -193,8 +196,8 @@ export function GeneratePanel({
       const interval = Number(form.streamingInterval);
       // Alternatives are generated in parallel without streaming (two streams can't share the speakers).
       const stream = form.stream && !alternative;
-      if (stream && !(interval > 0)) throw new Error("El intervalo de streaming debe ser mayor que 0.");
-      if (variant === "base" && !selectedRef) throw new Error("Elige una voz de referencia.");
+      if (stream && !(interval > 0)) throw new Error(s.errors.badInterval);
+      if (variant === "base" && !selectedRef) throw new Error(s.errors.noReference);
       // An explicit seed makes every history entry reproducible with "Restaurar".
       const seed = sampling.seed?.trim() || String(randomSeed());
       const seeds = alternative ? [seed, String(otherSeed(seed))] : [seed];
@@ -216,7 +219,7 @@ export function GeneratePanel({
         });
       const bodies = forms.map(bodyFor);
       const voice =
-        variant === "base" ? (selectedRef?.name ?? "Clon") : variant === "custom_voice" ? form.speaker : "Voz diseñada";
+        variant === "base" ? (selectedRef?.name ?? g.cloneVoiceName) : variant === "custom_voice" ? form.speaker : g.designedVoiceName;
       // Captured now so choosing later isn't affected by edits made in the meantime.
       const metaFor = (used: GenerateForm): NewGeneration => ({
         text: used.text.trim(),
@@ -232,7 +235,7 @@ export function GeneratePanel({
       if (alternative) {
         const blobs = await Promise.all(bodies.map((b) => synthesize(settings.serverUrl, b, abort.signal)));
         setChoices(forms.map((used, i) => ({ seq: ++seqRef.current, blob: blobs[i], seed: used.sampling.seed!, meta: metaFor(used) })));
-        notifyIfAway("Alternativas listas", "Escucha A y B en Generar y elige una.");
+        notifyIfAway(g.notifyAlternatives, g.notifyAlternativesBody);
         return;
       }
       let blob: Blob;
@@ -245,11 +248,11 @@ export function GeneratePanel({
         blob = await synthesize(settings.serverUrl, bodies[0], abort.signal);
       }
       await store(++seqRef.current, blob, metaFor(forms[0]));
-      notifyIfAway("Audio listo", forms[0].text.trim());
+      notifyIfAway(g.notifyDone, forms[0].text.trim());
     } catch (e) {
       if (!abort.signal.aborted) {
         setError(errorMessage(e));
-        notifyIfAway("No se pudo generar el audio", errorMessage(e));
+        notifyIfAway(g.notifyFailed, errorMessage(e));
       }
     } finally {
       abortRef.current = null;
@@ -266,7 +269,7 @@ export function GeneratePanel({
       setResult({ seq, text: meta.text, load, bytes: blob.size, generation });
       onGenerated();
     } catch (e) {
-      setSaveStatus(`No se guardó en el historial: ${errorMessage(e)}`);
+      setSaveStatus(g.notSavedToHistory(errorMessage(e)));
     }
   }
 
@@ -291,9 +294,9 @@ export function GeneratePanel({
     setSaveStatus("");
     try {
       const path = await saveGeneration(result.generation);
-      if (path) setSaveStatus(`Guardado en ${path}`);
+      if (path) setSaveStatus(s.common.savedAt(path));
     } catch (e) {
-      setSaveStatus(`No se pudo guardar: ${errorMessage(e)}`);
+      setSaveStatus(s.common.couldNotSave(errorMessage(e)));
     }
   }
 
@@ -311,23 +314,23 @@ export function GeneratePanel({
             {!serverUp && (
               <div className="flex items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
                 <AlertTriangle className="size-4 shrink-0 text-amber-600" />
-                <span className="flex-1">El servidor no responde.</span>
+                <span className="flex-1">{g.serverDown}</span>
                 <Button variant="outline" size="sm" onClick={() => onNavigate("runtime")}>
-                  Ir a Entorno
+                  {g.goToRuntime}
                 </Button>
               </div>
             )}
 
             <Section
-              title="Voz"
-              description={VARIANTS.find((v) => v.id === variant)?.description}
+              title={g.voice}
+              description={s.variants[variant].description}
               action={<Badge variant="outline">{modelLabel(model)}</Badge>}
             >
               <Tabs value={variant} onValueChange={(v) => changeVariant(v as Variant)}>
                 <TabsList className="w-full">
                   {VARIANTS.map((v) => (
-                    <TabsTrigger key={v.id} value={v.id}>
-                      {v.label}
+                    <TabsTrigger key={v} value={v}>
+                      {s.variants[v].label}
                     </TabsTrigger>
                   ))}
                 </TabsList>
@@ -341,17 +344,17 @@ export function GeneratePanel({
                     className="flex items-center justify-between rounded-lg border border-dashed px-4 py-3 text-left text-sm hover:bg-muted/50"
                   >
                     <span>
-                      <span className="font-medium">No hay voces guardadas.</span>{" "}
-                      <span className="text-muted-foreground">Añade una para clonarla.</span>
+                      <span className="font-medium">{g.noVoices}</span>{" "}
+                      <span className="text-muted-foreground">{g.addOne}</span>
                     </span>
                     <ChevronRight className="size-4 text-muted-foreground" />
                   </button>
                 ) : (
-                  <Field label="Voz de referencia">
+                  <Field label={g.referenceVoice}>
                     <SimpleSelect
                       value={form.refId}
                       onChange={(refId) => set({ refId })}
-                      placeholder={form.refId ? "La voz ya no existe; elige otra" : "Elige una voz"}
+                      placeholder={form.refId ? g.voiceGone : g.pickVoice}
                       options={references.map((r) => [String(r.id), r.name] as const)}
                     />
                     {selectedRef && (
@@ -362,18 +365,18 @@ export function GeneratePanel({
 
               {variant === "custom_voice" && (
                 <div className="grid grid-cols-2 gap-4">
-                  <Field label="Voz">
+                  <Field label={g.voice}>
                     <SimpleSelect
                       value={form.speaker}
                       onChange={(speaker) => set({ speaker })}
-                      placeholder="Elige una voz"
-                      options={SPEAKERS.map((s) => [s.id, `${s.id.replace("_", " ")} · ${s.note}`] as const)}
+                      placeholder={g.pickVoice}
+                      options={SPEAKERS.map((sp) => [sp.id, `${sp.id.replace("_", " ")} · ${s.languages[sp.lang]}`] as const)}
                     />
                   </Field>
-                  <Field label="Emoción o estilo (opcional)" htmlFor="style">
+                  <Field label={g.style} htmlFor="style">
                     <Input
                       id="style"
-                      placeholder="Very happy and excited."
+                      placeholder={g.stylePlaceholder}
                       value={form.styleInstruct}
                       onChange={(e) => set({ styleInstruct: e.target.value })}
                     />
@@ -382,11 +385,11 @@ export function GeneratePanel({
               )}
 
               {variant === "voice_design" && (
-                <Field label="Descripción de la voz" htmlFor="design">
+                <Field label={g.description} htmlFor="design">
                   <Textarea
                     id="design"
                     rows={3}
-                    placeholder="A cheerful young female voice with high pitch and energetic tone."
+                    placeholder={g.descriptionPlaceholder}
                     value={form.voiceDescription}
                     onChange={(e) => set({ voiceDescription: e.target.value })}
                   />
@@ -395,7 +398,7 @@ export function GeneratePanel({
             </Section>
 
             <Section
-              title="Texto"
+              title={g.text}
               action={
                 <div className="w-44">
                   <SimpleSelect value={form.language} onChange={(language) => set({ language })} options={languagesFor(variant)} />
@@ -404,13 +407,13 @@ export function GeneratePanel({
             >
               <Textarea
                 id="text"
-                aria-label="Texto a sintetizar"
+                aria-label={g.textLabel}
                 rows={7}
-                placeholder="Escribe lo que quieres que diga la voz…"
+                placeholder={g.textPlaceholder}
                 value={form.text}
                 onChange={(e) => set({ text: e.target.value })}
               />
-              <p className="-mt-2 text-right text-xs text-muted-foreground tabular-nums">{form.text.length} caracteres</p>
+              <p className="-mt-2 text-right text-xs text-muted-foreground tabular-nums">{g.chars(form.text.length)}</p>
             </Section>
 
           </div>
@@ -426,11 +429,11 @@ export function GeneratePanel({
               )}
               {busy ? (
                 <span className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="size-4 animate-spin" /> Generando…
+                  <Loader2 className="size-4 animate-spin" /> {g.generatingEllipsis}
                 </span>
               ) : choices ? (
                 <div className="grid gap-2">
-                  <p className="text-xs text-muted-foreground">Escucha las dos y elige la que se guarda en el historial.</p>
+                  <p className="text-xs text-muted-foreground">{g.chooseHint}</p>
                   {choices.map((c, i) => (
                     <div key={c.seq} className="flex items-center gap-3">
                       <Badge variant="outline" className="w-6 justify-center">
@@ -438,7 +441,7 @@ export function GeneratePanel({
                       </Badge>
                       <MiniPlayer
                         load={() => Promise.resolve(c.blob)}
-                        label={`Reproducir alternativa ${"AB"[i]}`}
+                        label={g.playAlternative("AB"[i])}
                         className="flex-1"
                         barClassName="w-auto flex-1"
                         duration={formatDuration(durationSeconds(c.blob.size))}
@@ -446,7 +449,7 @@ export function GeneratePanel({
                       <span className="text-xs text-muted-foreground tabular-nums">seed {c.seed}</span>
                       <Button size="sm" variant="outline" onClick={() => choose(c)}>
                         <Check className="size-4" />
-                        Elegir
+                        {g.choose}
                       </Button>
                     </div>
                   ))}
@@ -457,18 +460,18 @@ export function GeneratePanel({
                     // Remount for each new result so the player loads the new audio.
                     key={result.seq}
                     load={result.load}
-                    label="Reproducir resultado"
+                    label={g.playResult}
                     className="flex-1"
                     barClassName="w-auto flex-1"
                     duration={formatDuration(durationSeconds(result.bytes))}
                   />
                   <Button variant="outline" size="sm" onClick={saveResult} disabled={!result.generation}>
                     <Download className="size-4" />
-                    Guardar…
+                    {g.saveAs}
                   </Button>
                 </div>
               ) : (
-                !error && <span className="text-sm text-muted-foreground">El audio generado aparecerá aquí.</span>
+                !error && <span className="text-sm text-muted-foreground">{g.placeholder}</span>
               )}
               {error ? (
                 <p role="alert" className="truncate text-xs text-destructive" title={error}>
@@ -481,30 +484,30 @@ export function GeneratePanel({
             {busy ? (
               <Button variant="outline" onClick={stop}>
                 <Square className="size-4" />
-                Detener
+                {s.common.stop}
               </Button>
             ) : (
               <Button
                 variant="ghost"
                 onClick={clear}
                 disabled={!form.text && !result && !choices && !error}
-                title="Borra el texto y el audio; mantiene la voz y las opciones"
+                title={g.clearTitle}
               >
                 <Eraser className="size-4" />
-                Limpiar
+                {s.common.clear}
               </Button>
             )}
             {!busy && (
               <div className="flex">
                 <Button className="rounded-r-none" onClick={() => generate()}>
                   <Sparkles className="size-4" />
-                  Generar
+                  {g.generate}
                 </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
                       className="rounded-l-none border-l border-primary-foreground/20 px-2"
-                      aria-label="Más formas de generar"
+                      aria-label={g.moreWays}
                     >
                       <ChevronDown className="size-4" />
                     </Button>
@@ -512,7 +515,7 @@ export function GeneratePanel({
                   <DropdownMenuContent align="end" side="top">
                     <DropdownMenuItem onSelect={() => generate(true)}>
                       <Copy className="size-4" />
-                      Generar con alternativa
+                      {g.withAlternative}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -523,7 +526,7 @@ export function GeneratePanel({
       </div>
 
       <aside
-        aria-label="Opciones avanzadas"
+        aria-label={g.advanced}
         className={cn("flex shrink-0 flex-col border-l bg-muted/30", advancedOpen ? "w-80" : "w-12")}
       >
         <div className="flex h-12 shrink-0 items-center gap-2 border-b px-2">
@@ -532,13 +535,13 @@ export function GeneratePanel({
             size="icon"
             className="size-8"
             aria-expanded={advancedOpen}
-            aria-label={advancedOpen ? "Plegar opciones avanzadas" : "Mostrar opciones avanzadas"}
-            title={advancedOpen ? "Plegar opciones avanzadas" : "Opciones avanzadas"}
+            aria-label={advancedOpen ? g.collapseAdvanced : g.showAdvanced}
+            title={advancedOpen ? g.collapseAdvanced : g.advanced}
             onClick={() => setAdvancedOpen((o) => !o)}
           >
             {advancedOpen ? <PanelRightClose className="size-4" /> : <PanelRightOpen className="size-4" />}
           </Button>
-          {advancedOpen && <span className="text-sm font-medium">Opciones avanzadas</span>}
+          {advancedOpen && <span className="text-sm font-medium">{g.advanced}</span>}
         </div>
 
         {advancedOpen && (
@@ -552,12 +555,9 @@ export function GeneratePanel({
                   onCheckedChange={(c) => set({ useTranscript: c === true })}
                 />
                 <Label htmlFor="useTranscript" className="font-normal">
-                  Usar la transcripción
+                  {g.useTranscript}
                 </Label>
-                <Help label="Usar la transcripción">
-                  Clonado ICL: el modelo recibe el audio de referencia y su transcripción, y la copia es más fiel (acento,
-                  ritmo). Sin ella solo se copia el timbre. La transcripción debe coincidir con el audio.
-                </Help>
+                <Help label={g.useTranscript}>{g.useTranscriptHelp}</Help>
               </div>
             )}
 
@@ -567,15 +567,15 @@ export function GeneratePanel({
                   <div className="flex items-center gap-1">
                     <Label htmlFor={f.key}>{f.label}</Label>
                     <Help label={f.label}>
-                      {f.help}
-                      {f.default && ` Por defecto: ${f.default}.`}
+                      {s.sampling[f.key].help}
+                      {f.default && g.defaultValue(f.default)}
                     </Help>
                   </div>
                   <div className="flex gap-1.5">
                     <Input
                       id={f.key}
                       inputMode="decimal"
-                      placeholder={f.key === "seed" ? "aleatorio" : f.default}
+                      placeholder={f.key === "seed" ? g.random : f.default}
                       value={sampling[f.key] ?? ""}
                       onChange={(e) => onFormChange((s) => ({ ...s, sampling: { ...s.sampling, [f.key]: e.target.value } }))}
                     />
@@ -584,8 +584,8 @@ export function GeneratePanel({
                         variant="outline"
                         size="icon"
                         className="shrink-0"
-                        aria-label="Seed aleatorio"
-                        title="Seed aleatorio"
+                        aria-label={g.randomSeed}
+                        title={g.randomSeed}
                         onClick={() => onFormChange((s) => ({ ...s, sampling: { ...s.sampling, seed: String(randomSeed()) } }))}
                       >
                         <Dices className="size-4" />
@@ -602,18 +602,13 @@ export function GeneratePanel({
                 <Label htmlFor="stream" className="font-normal">
                   Streaming
                 </Label>
-                <Help label="Streaming">
-                  Reproduce el audio mientras se genera, sin esperar al final. El resultado se guarda igual en el historial.
-                </Help>
+                <Help label="Streaming">{g.streamingHelp}</Help>
               </div>
               {form.stream && (
                 <div className="grid gap-2">
                   <div className="flex items-center gap-1">
-                    <Label htmlFor="interval">Intervalo (s)</Label>
-                    <Help label="Intervalo">
-                      Cada cuántos segundos de audio envía el servidor un fragmento. Más bajo: empieza a sonar antes, con
-                      más riesgo de cortes. Por defecto: 0.5.
-                    </Help>
+                    <Label htmlFor="interval">{g.interval}</Label>
+                    <Help label={g.intervalShort}>{g.intervalHelp}</Help>
                   </div>
                   <Input
                     id="interval"

@@ -4,6 +4,7 @@ import { Section } from "@/components/Section";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { encodeWav, mixToMono, peaks, sliceSeconds } from "@/lib/audioEdit";
+import { t } from "@/lib/i18n";
 import { SAMPLE_RATE } from "@/lib/qwen";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,8 @@ const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e)
 
 /** Trims an audio. Decodes at the model's 24 kHz and hands back the selection as a mono WAV. */
 export function AudioTrimmer({ title, note, load, onSave, onClose }: Props) {
+  const s = t();
+  const tr = s.trimmer;
   const rootRef = useRef<HTMLDivElement>(null);
   const ctxRef = useRef<AudioContext | null>(null);
   const bufferRef = useRef<AudioBuffer | null>(null);
@@ -50,7 +53,7 @@ export function AudioTrimmer({ title, note, load, onSave, onClose }: Props) {
         setSamples(mono);
         setRange([0, mono.length / SAMPLE_RATE]);
       } catch (e) {
-        if (!cancelled) setError(`No se pudo leer el audio: ${errorMessage(e)}`);
+        if (!cancelled) setError(t().trimmer.readError(errorMessage(e)));
       }
     })();
     return () => {
@@ -104,7 +107,7 @@ export function AudioTrimmer({ title, note, load, onSave, onClose }: Props) {
       await onSave(encodeWav(sliceSeconds(samples, SAMPLE_RATE, start, end), SAMPLE_RATE));
       onClose();
     } catch (e) {
-      setError(`No se pudo guardar: ${errorMessage(e)}`);
+      setError(s.common.couldNotSave(errorMessage(e)));
       setSaving(false);
     }
   }
@@ -113,12 +116,12 @@ export function AudioTrimmer({ title, note, load, onSave, onClose }: Props) {
     <div ref={rootRef} className="scroll-my-6">
       <Section
         title={title}
-        description="Arrastra los extremos para quitar lo que sobra al principio o al final."
+        description={tr.hint}
       >
         {!samples ? (
           error ? null : (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> Cargando audio…
+              <Loader2 className="size-4 animate-spin" /> {tr.loading}
             </p>
           )
         ) : (
@@ -139,7 +142,7 @@ export function AudioTrimmer({ title, note, load, onSave, onClose }: Props) {
               )}
             </div>
             <Slider
-              aria-label="Selección"
+              aria-label={tr.selection}
               min={0}
               max={duration}
               step={0.01}
@@ -151,10 +154,10 @@ export function AudioTrimmer({ title, note, load, onSave, onClose }: Props) {
               }}
             />
             <div className="flex items-center gap-4 text-xs text-muted-foreground tabular-nums">
-              <span>Inicio {seconds(start)}</span>
-              <span>Fin {seconds(end)}</span>
-              <span className="font-medium text-foreground">Duración {seconds(end - start)}</span>
-              <span className="ml-auto">de {seconds(duration)}</span>
+              <span>{tr.start} {seconds(start)}</span>
+              <span>{tr.end} {seconds(end)}</span>
+              <span className="font-medium text-foreground">{tr.duration} {seconds(end - start)}</span>
+              <span className="ml-auto">{tr.of} {seconds(duration)}</span>
             </div>
             {note && <p className="line-clamp-2 text-xs text-muted-foreground">{note}</p>}
           </>
@@ -168,20 +171,20 @@ export function AudioTrimmer({ title, note, load, onSave, onClose }: Props) {
           {playhead !== null ? (
             <Button variant="outline" onClick={stop} className="mr-auto">
               <Square className="size-4" />
-              Detener
+              {s.common.stop}
             </Button>
           ) : (
             <Button variant="outline" onClick={play} disabled={!samples} className="mr-auto">
               <Play className="size-4" />
-              Escuchar selección
+              {tr.listen}
             </Button>
           )}
           <Button variant="outline" onClick={onClose} disabled={saving}>
-            Cancelar
+            {s.common.cancel}
           </Button>
           <Button onClick={save} disabled={!samples || unchanged || saving}>
             {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-            Guardar recorte
+            {tr.save}
           </Button>
         </div>
       </Section>

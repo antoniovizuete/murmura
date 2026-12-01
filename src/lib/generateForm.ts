@@ -50,7 +50,7 @@ export function parseParams(json: string | null | undefined): GenerateForm | nul
   }
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  if (!VARIANTS.some((v) => v.id === r.variant)) return null;
+  if (!VARIANTS.includes(r.variant as Variant)) return null;
 
   const str = (k: keyof GenerateForm) => (typeof r[k] === "string" ? (r[k] as string) : (DEFAULT_FORM[k] as string));
   const bool = (k: keyof GenerateForm) => (typeof r[k] === "boolean" ? (r[k] as boolean) : (DEFAULT_FORM[k] as boolean));

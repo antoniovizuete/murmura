@@ -1,13 +1,11 @@
 // Qwen3-TTS catalog and request builder for mlx_audio/server.py `SpeechRequest`.
 // Speakers/languages come from the models' config.json (talker_config.spk_id / codec_language_id).
+// Labels live in i18n.ts.
+import { t } from "./i18n";
 
 export type Variant = "base" | "custom_voice" | "voice_design";
 
-export const VARIANTS: { id: Variant; label: string; description: string }[] = [
-  { id: "base", label: "Clonar voz", description: "Base: clona una voz a partir de un audio de referencia." },
-  { id: "custom_voice", label: "Voz predefinida", description: "CustomVoice: 9 voces con control de emoción y estilo." },
-  { id: "voice_design", label: "Diseñar voz", description: "VoiceDesign: crea una voz a partir de una descripción." },
-];
+export const VARIANTS: Variant[] = ["base", "custom_voice", "voice_design"];
 
 export const MODELS: Record<Variant, string[]> = {
   base: ["mlx-community/Qwen3-TTS-12Hz-0.6B-Base-bf16", "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16"],
@@ -18,37 +16,37 @@ export const MODELS: Record<Variant, string[]> = {
   voice_design: ["mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16"],
 };
 
+/** `lang` is the speaker's native language. */
 export const SPEAKERS = [
-  { id: "Vivian", note: "chino" },
-  { id: "Serena", note: "chino" },
-  { id: "Uncle_Fu", note: "chino" },
-  { id: "Dylan", note: "chino, dialecto de Pekín" },
-  { id: "Eric", note: "chino, dialecto de Sichuan" },
-  { id: "Ryan", note: "inglés" },
-  { id: "Aiden", note: "inglés" },
-  { id: "Ono_Anna", note: "japonés" },
-  { id: "Sohee", note: "coreano" },
+  { id: "Vivian", lang: "chinese" },
+  { id: "Serena", lang: "chinese" },
+  { id: "Uncle_Fu", lang: "chinese" },
+  { id: "Dylan", lang: "beijing_dialect" },
+  { id: "Eric", lang: "sichuan_dialect" },
+  { id: "Ryan", lang: "english" },
+  { id: "Aiden", lang: "english" },
+  { id: "Ono_Anna", lang: "japanese" },
+  { id: "Sohee", lang: "korean" },
 ] as const;
 
 const LANGUAGES = [
-  ["auto", "Automático"],
-  ["spanish", "Español"],
-  ["english", "Inglés"],
-  ["french", "Francés"],
-  ["german", "Alemán"],
-  ["italian", "Italiano"],
-  ["portuguese", "Portugués"],
-  ["russian", "Ruso"],
-  ["chinese", "Chino"],
-  ["japanese", "Japonés"],
-  ["korean", "Coreano"],
+  "auto",
+  "spanish",
+  "english",
+  "french",
+  "german",
+  "italian",
+  "portuguese",
+  "russian",
+  "chinese",
+  "japanese",
+  "korean",
 ] as const;
-const DIALECTS = [
-  ["beijing_dialect", "Chino (dialecto de Pekín)"],
-  ["sichuan_dialect", "Chino (dialecto de Sichuan)"],
-] as const;
+const DIALECTS = ["beijing_dialect", "sichuan_dialect"] as const;
 
-export const languagesFor = (variant: Variant) => (variant === "custom_voice" ? [...LANGUAGES, ...DIALECTS] : LANGUAGES);
+/** [id, localized label] pairs. */
+export const languagesFor = (variant: Variant) =>
+  (variant === "custom_voice" ? [...LANGUAGES, ...DIALECTS] : LANGUAGES).map((id) => [id, t().languages[id]] as const);
 
 export const SAMPLE_RATE = 24000;
 
@@ -57,62 +55,50 @@ export const SAMPLING_FIELDS = [
   {
     key: "temperature",
     label: "Temperature",
-    hint: "0–2",
     min: 0,
     max: 2,
     integer: false,
     default: "0.9",
-    help: "Aleatoriedad. Más baja: voz más estable y monótona; más alta: más expresiva, pero puede trabarse o inventar sonidos.",
   },
   {
     key: "top_p",
     label: "Top P",
-    hint: "0–1",
     min: 0,
     max: 1,
     integer: false,
     default: "1.0",
-    help: "Solo elige entre los tokens que suman esta probabilidad. 1 = sin recorte; bajarlo hace la voz más conservadora.",
   },
   {
     key: "top_k",
     label: "Top K",
-    hint: "entero ≥ 0",
     min: 0,
     max: 10_000,
     integer: true,
     default: "50",
-    help: "Solo elige entre los K tokens más probables en cada paso. Menos = más predecible.",
   },
   {
     key: "repetition_penalty",
     label: "Repetition penalty",
-    hint: "≥ 1",
     min: 1,
     max: 10,
     integer: false,
     default: "1.05",
-    help: "Penaliza repetir sonidos y evita bucles. Al clonar con transcripción el servidor usa como mínimo 1.5.",
   },
   {
     key: "max_tokens",
     label: "Max tokens",
-    hint: "entero > 0",
     min: 1,
     max: 100_000,
     integer: true,
     default: "8192",
-    help: "Longitud máxima del audio: 12 tokens ≈ 1 s, así que 8192 ≈ 11 min. Si el audio se corta, súbelo.",
   },
   {
     key: "seed",
     label: "Seed",
-    hint: "entero, reproducible",
     min: 0,
     max: 2 ** 32 - 1,
     integer: true,
     default: "",
-    help: "Mismo seed y mismas opciones = mismo audio. Vacío: se usa uno aleatorio, que queda guardado en el historial.",
   },
 ] as const;
 
@@ -127,7 +113,7 @@ export function parseSampling(input: SamplingInput): Partial<Record<SamplingKey,
     if (!raw) continue;
     const n = Number(raw);
     if (!Number.isFinite(n) || n < f.min || n > f.max || (f.integer && !Number.isInteger(n))) {
-      throw new Error(`${f.label}: valor no válido (${f.hint}).`);
+      throw new Error(t().errors.invalidValue(f.label, t().sampling[f.key].hint));
     }
     out[f.key] = n;
   }
@@ -153,7 +139,7 @@ export type SpeechForm = {
 
 export function buildSpeechRequest(form: SpeechForm): Record<string, unknown> {
   const text = form.text.trim();
-  if (!text) throw new Error("Escribe el texto a sintetizar.");
+  if (!text) throw new Error(t().errors.noText);
   const instruct = form.instruct?.trim() || undefined;
 
   const body: Record<string, unknown> = {
@@ -168,18 +154,18 @@ export function buildSpeechRequest(form: SpeechForm): Record<string, unknown> {
 
   switch (form.variant) {
     case "base":
-      if (!form.refAudioPath) throw new Error("Elige una voz de referencia.");
+      if (!form.refAudioPath) throw new Error(t().errors.noReference);
       body.ref_audio = form.refAudioPath;
       // Without ref_text the model clones from the speaker embedding only (no ICL).
       if (form.refText?.trim()) body.ref_text = form.refText.trim();
       break;
     case "custom_voice":
-      if (!form.speaker) throw new Error("Elige una voz.");
+      if (!form.speaker) throw new Error(t().errors.noSpeaker);
       body.voice = form.speaker;
       if (instruct) body.instruct = instruct;
       break;
     case "voice_design":
-      if (!instruct) throw new Error("Describe la voz que quieres crear.");
+      if (!instruct) throw new Error(t().errors.noDescription);
       body.instruct = instruct;
       break;
   }

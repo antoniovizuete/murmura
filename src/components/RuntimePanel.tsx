@@ -3,6 +3,7 @@ import { LogView } from "@/components/LogView";
 import { Section } from "@/components/Section";
 import { Button } from "@/components/ui/button";
 import type { Runtime } from "@/hooks/useRuntime";
+import { t } from "@/lib/i18n";
 
 function Row({ label, value, ok }: { label: string; value: string; ok: boolean }) {
   const Icon = ok ? CheckCircle2 : XCircle;
@@ -19,55 +20,57 @@ export function RuntimePanel({ runtime }: { runtime: Runtime }) {
   const { status, installLogs, serverLogs, installing, serverUp, managed, error, canManage } = runtime;
 
   const ready = Boolean(status?.mlxAudio);
+  const s = t();
+  const r = s.runtime;
 
   return (
     <>
       <Section
-        title="Componentes"
-        description="Todo se instala dentro de la app, sin tocar el Python del sistema."
+        title={r.components}
+        description={r.componentsDescription}
         action={
           <Button variant="ghost" size="sm" onClick={() => void runtime.refresh()} disabled={installing}>
             <RefreshCw className="size-4" />
-            Comprobar
+            {r.check}
           </Button>
         }
       >
         {status ? (
           <ul className="divide-y rounded-lg border">
-            <Row label="Mac con Apple Silicon" value={status.appleSilicon ? "sí" : "no compatible"} ok={status.appleSilicon} />
-            <Row label="uv" value={status.uv ?? "no instalado"} ok={Boolean(status.uv)} />
-            <Row label="Python" value={status.python ?? "no instalado"} ok={Boolean(status.python)} />
-            <Row label="mlx-audio" value={status.mlxAudio ?? "no instalado"} ok={ready} />
+            <Row label={r.appleSilicon} value={status.appleSilicon ? r.yes : r.unsupported} ok={status.appleSilicon} />
+            <Row label="uv" value={status.uv ?? r.notInstalled} ok={Boolean(status.uv)} />
+            <Row label="Python" value={status.python ?? r.notInstalled} ok={Boolean(status.python)} />
+            <Row label="mlx-audio" value={status.mlxAudio ?? r.notInstalled} ok={ready} />
           </ul>
         ) : (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> Comprobando entorno…
+            <Loader2 className="size-4 animate-spin" /> {r.checking}
           </p>
         )}
         {installLogs.length > 0 && <LogView lines={installLogs} empty="" className="h-48" />}
         <div className="flex justify-end">
           <Button onClick={runtime.install} disabled={installing || !status?.appleSilicon}>
             {installing ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
-            {installing ? "Instalando…" : ready ? "Actualizar mlx-audio" : "Instalar"}
+            {installing ? r.installing : ready ? r.update : r.install}
           </Button>
         </div>
       </Section>
 
       <Section
-        title="Servidor"
-        description={serverUp ? "Respondiendo en la URL configurada." : "No responde en la URL configurada."}
+        title={r.server}
+        description={serverUp ? r.responding : r.notResponding}
         action={
           ready &&
           canManage &&
           (managed ? (
             <Button variant="outline" size="sm" onClick={runtime.stop}>
               <Square className="size-4" />
-              Parar
+              {r.stop}
             </Button>
           ) : (
             <Button variant="outline" size="sm" onClick={runtime.start} disabled={serverUp}>
               <Play className="size-4" />
-              Arrancar
+              {r.start}
             </Button>
           ))
         }
@@ -79,12 +82,12 @@ export function RuntimePanel({ runtime }: { runtime: Runtime }) {
         )}
         <LogView
           lines={serverLogs}
-          empty={managed ? "Sin actividad." : "Solo se ven los logs del servidor que arranca la app."}
+          empty={managed ? r.noActivity : r.onlyManaged}
         />
         <div className="flex justify-end">
           <Button variant="ghost" size="sm" onClick={runtime.clearServerLogs} disabled={serverLogs.length === 0}>
             <Eraser className="size-4" />
-            Limpiar
+            {s.common.clear}
           </Button>
         </div>
       </Section>

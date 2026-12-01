@@ -11,6 +11,7 @@ describe("settings", () => {
   it("round-trips saved values", () => {
     const s = memory();
     const settings: Settings = {
+      language: "en",
       serverUrl: "http://studio:9000",
       models: { base: MODELS.base[1], custom_voice: MODELS.custom_voice[1], voice_design: MODELS.voice_design[0] },
     };
@@ -26,6 +27,10 @@ describe("settings", () => {
   it("replaces unknown models with the variant default", () => {
     const loaded = loadSettings(memory(JSON.stringify({ models: { custom_voice: "mlx-community/gone" } })));
     expect(loaded.models.custom_voice).toBe(DEFAULT_SETTINGS.models.custom_voice);
+  });
+
+  it("replaces an unknown language with auto", () => {
+    expect(loadSettings(memory(JSON.stringify({ language: "fr" }))).language).toBe("auto");
   });
 
   it.each([null, "not json", "42", '{"serverUrl":1}'])("falls back to defaults for %s", (raw) => {

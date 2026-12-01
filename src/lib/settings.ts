@@ -1,8 +1,10 @@
+import { LOCALES, type LanguagePref } from "./i18n";
 import { MODELS, type Variant } from "./qwen";
 
-export type Settings = { serverUrl: string; models: Record<Variant, string> };
+export type Settings = { language: LanguagePref; serverUrl: string; models: Record<Variant, string> };
 
 export const DEFAULT_SETTINGS: Settings = {
+  language: "auto",
   serverUrl: "http://localhost:8000",
   models: { base: MODELS.base[0], custom_voice: MODELS.custom_voice[0], voice_design: MODELS.voice_design[0] },
 };
@@ -16,9 +18,10 @@ export function loadSettings(storage: Pick<Storage, "getItem"> = localStorage): 
   try {
     const raw: unknown = JSON.parse(storage.getItem(KEY) ?? "null");
     if (raw && typeof raw === "object") {
-      const { serverUrl, models, model } = raw as Record<string, unknown>;
+      const { language, serverUrl, models, model } = raw as Record<string, unknown>;
       const m = (models && typeof models === "object" ? models : {}) as Record<string, unknown>;
       return {
+        language: LOCALES.includes(language as never) ? (language as LanguagePref) : "auto",
         serverUrl: typeof serverUrl === "string" && serverUrl ? serverUrl : DEFAULT_SETTINGS.serverUrl,
         models: {
           // `model` is the v1 single-model setting (always a Base model).

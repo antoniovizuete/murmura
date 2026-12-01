@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { t } from "@/lib/i18n";
 import {
   addReference,
   deleteReference,
@@ -23,6 +24,8 @@ type Props = { references: Reference[]; onReferencesChange: () => Promise<void> 
 const fileName = (path: string) => path.split("/").pop() ?? path;
 
 export function ReferencesPanel({ references, onReferencesChange }: Props) {
+  const s = t();
+  const v = s.voices;
   const [name, setName] = useState("");
   const [refText, setRefText] = useState("");
   const [audioPath, setAudioPath] = useState("");
@@ -72,7 +75,7 @@ export function ReferencesPanel({ references, onReferencesChange }: Props) {
 
   const remove = (r: Reference) =>
     run(async () => {
-      if (await ask(`¿Borrar la voz «${r.name}»? No se puede deshacer.`, { kind: "warning" })) {
+      if (await ask(v.confirmDelete(r.name), { kind: "warning" })) {
         await deleteReference(r.id);
         if (editing?.id === r.id) resetForm();
         if (trimming?.id === r.id) setTrimming(null);
@@ -81,12 +84,12 @@ export function ReferencesPanel({ references, onReferencesChange }: Props) {
 
   return (
     <>
-      <Section title="Biblioteca" description="Se guardan en una base de datos local, con el audio incluido.">
+      <Section title={v.library} description={v.libraryDescription}>
         {references.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-10 text-center">
             <Mic className="size-6 text-muted-foreground" />
-            <p className="text-sm font-medium">Aún no hay voces</p>
-            <p className="text-sm text-muted-foreground">Añade un audio de 5 a 15 segundos con su transcripción.</p>
+            <p className="text-sm font-medium">{v.empty}</p>
+            <p className="text-sm text-muted-foreground">{v.emptyHint}</p>
           </div>
         ) : (
           <ul className="divide-y rounded-lg border">
@@ -104,13 +107,13 @@ export function ReferencesPanel({ references, onReferencesChange }: Props) {
                   </p>
                   <p className="truncate text-sm text-muted-foreground">{r.refText}</p>
                 </div>
-                <Button variant="ghost" size="icon" aria-label={`Recortar ${r.name}`} title="Recortar audio" onClick={() => setTrimming(r)}>
+                <Button variant="ghost" size="icon" aria-label={v.trimNamed(r.name)} title={v.trimAudio} onClick={() => setTrimming(r)}>
                   <Scissors className="size-4" />
                 </Button>
-                <Button variant="ghost" size="icon" aria-label={`Editar ${r.name}`} title="Editar" onClick={() => edit(r)}>
+                <Button variant="ghost" size="icon" aria-label={v.editNamed(r.name)} title={v.edit} onClick={() => edit(r)}>
                   <Pencil className="size-4" />
                 </Button>
-                <Button variant="ghost" size="icon" aria-label={`Borrar ${r.name}`} title="Borrar" onClick={() => remove(r)}>
+                <Button variant="ghost" size="icon" aria-label={v.deleteNamed(r.name)} title={v.delete} onClick={() => remove(r)}>
                   <Trash2 className="size-4" />
                 </Button>
               </li>
@@ -122,8 +125,8 @@ export function ReferencesPanel({ references, onReferencesChange }: Props) {
       {trimming && (
         <AudioTrimmer
           key={trimming.id}
-          title={`Recortar «${trimming.name}»`}
-          note="Si quitas palabras, edita después la transcripción para que coincida con lo que queda."
+          title={v.trimNamed(trimming.name)}
+          note={v.trimNote}
           load={() => referenceAudio(trimming.id)}
           onSave={async (wav) => {
             await replaceReferenceAudio(trimming.id, wav);
@@ -135,29 +138,29 @@ export function ReferencesPanel({ references, onReferencesChange }: Props) {
 
       <div ref={formRef} className="scroll-mt-6">
         <Section
-          title={editing ? `Editar «${editing.name}»` : "Nueva voz"}
-          description="La transcripción debe coincidir exactamente con lo que se oye."
+          title={editing ? v.editNamed(editing.name) : v.newVoice}
+          description={v.transcriptMustMatch}
         >
           <div className="grid grid-cols-1 gap-2">
-            <Label htmlFor="ref-name">Nombre</Label>
-            <Input id="ref-name" placeholder="p. ej. Marta" value={name} onChange={(e) => setName(e.target.value)} />
+            <Label htmlFor="ref-name">{v.name}</Label>
+            <Input id="ref-name" placeholder={v.namePlaceholder} value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="grid grid-cols-1 gap-2">
-            <Label>{editing ? "Sustituir audio (opcional)" : "Audio (wav o mp3)"}</Label>
+            <Label>{editing ? v.replaceAudio : v.audio}</Label>
             <div className="flex gap-2">
               <Input readOnly value={audioPath ? fileName(audioPath) : ""} 
                 placeholder={
-                  editing ? `Se mantiene el audio actual (${editing.format.toUpperCase()})` : "Ningún fichero seleccionado"
+                  editing ? v.keepAudio(editing.format.toUpperCase()) : v.noFile
                 }
               />
               <Button variant="outline" onClick={pickAudio}>
                 <FolderOpen className="size-4" />
-                Elegir…
+                {v.pick}
               </Button>
             </div>
           </div>
           <div className="grid grid-cols-1 gap-2">
-            <Label htmlFor="ref-text">Transcripción</Label>
+            <Label htmlFor="ref-text">{v.transcript}</Label>
             <Textarea id="ref-text" rows={3} value={refText} onChange={(e) => setRefText(e.target.value)} />
           </div>
           {error && (
@@ -168,12 +171,12 @@ export function ReferencesPanel({ references, onReferencesChange }: Props) {
           <div className="flex justify-end gap-2">
             {editing && (
               <Button variant="outline" onClick={resetForm}>
-                Cancelar
+                {s.common.cancel}
               </Button>
             )}
             <Button onClick={save} disabled={!name.trim() || !refText.trim() || (!editing && !audioPath)}>
               {editing ? <Save className="size-4" /> : <Plus className="size-4" />}
-              {editing ? "Guardar cambios" : "Guardar voz"}
+              {editing ? v.saveChanges : v.saveVoice}
             </Button>
           </div>
         </Section>
