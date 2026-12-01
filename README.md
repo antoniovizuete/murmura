@@ -48,3 +48,7 @@ cd src-tauri/target/release/bundle
 STAGE=$(mktemp -d); cp -R macos/Murmura.app "$STAGE/"; ln -s /Applications "$STAGE/Applications"
 hdiutil create -volname Murmura -srcfolder "$STAGE" -format UDZO -ov dmg/Murmura_aarch64.dmg
 ```
+
+## Releasing
+
+Bump `version` in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, then merge into `main` through a pull request. The Release workflow runs the tests, builds the `.dmg` and publishes `vX.Y.Z` when that version has no release yet; other merges do nothing.

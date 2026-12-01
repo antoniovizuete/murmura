@@ -1,14 +1,46 @@
 name: Release
 
+# Merging a version bump into main publishes that version; other pushes are a no-op.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version src-tauri/tauri.conf.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version already released"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    uses: ./.github/workflows/ci.yml
+
   macos:
+    needs: [check, test]
     runs-on: macos-latest # Apple Silicon
     steps:
       - uses: actions/checkout@v5
@@ -24,14 +56,15 @@ jobs:
         with:
           workspaces: src-tauri
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
       # Ad-hoc signed (tauri.conf.json signingIdentity "-"); no Developer ID / notarization yet.
+      # tauri-action creates the tag on the merged commit.
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Murmura ${{ github.ref_name }}
+          tagName: v${{ needs.check.outputs.version }}
+          releaseName: Murmura v${{ needs.check.outputs.version }}
+          releaseCommitish: ${{ github.sha }}
           releaseBody: |
             **macOS · Apple Silicon (M1+) · macOS 13+**
 
