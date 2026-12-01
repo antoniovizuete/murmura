@@ -3,6 +3,9 @@ layout: home
 hero:
   name: Murmura
   text: Qwen3-TTS voices on your Mac
+  image:
+    src: /logo.png
+    alt: Murmura
   tagline: Clone a voice, use a preset voice or design a new one. Fully local, on Apple Silicon.
   actions:
     - theme: brand

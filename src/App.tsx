@@ -13,6 +13,7 @@ import { MODELS } from "@/lib/qwen";
 import { listReferences, type Reference } from "@/lib/references";
 import { loadSettings, saveSettings, type Settings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
+import logo from "@/assets/logo.png";
 
 export type Page = "generate" | "history" | "voices" | "runtime" | "settings";
 
@@ -75,9 +76,7 @@ export default function App() {
         {/* Overlay title bar: leave room for the traffic lights and let the strip drag the window. */}
         <div data-tauri-drag-region className="h-12 shrink-0" />
         <div className="flex items-center gap-2 px-4 pb-4">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <AudioLines className="size-4" />
-          </div>
+          <img src={logo} alt="" className="size-8" />
           <div className="leading-tight">
             <p className="text-sm font-semibold">Murmura</p>
             <p className="text-xs text-muted-foreground">Qwen3-TTS · MLX</p>

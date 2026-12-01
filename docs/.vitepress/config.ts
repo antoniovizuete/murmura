@@ -7,7 +7,9 @@ export default defineConfig({
   base: "/murmura/",
   cleanUrls: true,
   lastUpdated: true,
+  head: [["link", { rel: "icon", type: "image/png", href: "/murmura/logo.png" }]],
   themeConfig: {
+    logo: "/logo.png",
     socialLinks: [{ icon: "github", link: repo }],
     search: { provider: "local" },
   },

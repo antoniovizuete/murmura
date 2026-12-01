@@ -1,3 +1,5 @@
+<img src="docs/public/logo.png" alt="" width="96" align="left">
+
 # Murmura
 
 macOS desktop app for Qwen3-TTS on Apple Silicon: clone a voice, use a preset voice or design a new one, powered by a local [mlx-audio](https://github.com/Blaizzy/mlx-audio) server that the app installs and manages.
