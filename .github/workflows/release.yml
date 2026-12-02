@@ -1,9 +1,13 @@
 name: Release
 
-# Pushing a tag vX.Y.Z on a commit of main publishes that version. The version lives only in the tag:
-# it's written into the manifests inside the runner and never committed, so nothing writes to main.
+# Every merge into main is checked for a release, from the conventional commits since the last v* tag:
+# feat → minor, fix/perf → patch, breaking (! or BREAKING CHANGE) → major (minor while 0.x); others → none.
+# A manually pushed vX.Y.Z tag on main also releases. The version lives only in tags: it's stamped into
+# the manifests inside the runner and never committed, so nothing writes to main.
+# (Tags created with GITHUB_TOKEN don't trigger workflows, so the same run tags, builds and publishes.)
 on:
   push:
+    branches: [main]
     tags: ["v*.*.*"]
 
 permissions:
@@ -21,20 +25,43 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0
+          fetch-depth: 0 # full history and tags
       - id: v
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME is not vX.Y.Z"; exit 1
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME is not vX.Y.Z"; exit 1
+            fi
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+              echo "::error::$GITHUB_REF_NAME doesn't point to a commit of main"; exit 1
+            fi
+          else
+            if git tag --points-at "$GITHUB_SHA" | grep -q '^v'; then
+              echo "Commit already tagged"; exit 0
+            fi
+            last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || echo v0.0.0)
+            IFS=. read -r major minor patch <<< "${last#v}"
+            subjects=$(git log "$last..HEAD" --format=%s)
+            bodies=$(git log "$last..HEAD" --format=%b)
+            echo "Commits since $last:"; echo "$subjects"
+            if grep -qE '^[a-z]+(\([^)]*\))?!:' <<< "$subjects" || grep -q '^BREAKING CHANGE' <<< "$bodies"; then
+              if (( major == 0 )); then minor=$((minor + 1)); patch=0; else major=$((major + 1)); minor=0; patch=0; fi
+            elif grep -qE '^feat(\([^)]*\))?:' <<< "$subjects"; then
+              minor=$((minor + 1)); patch=0
+            elif grep -qE '^(fix|perf)(\([^)]*\))?:' <<< "$subjects"; then
+              patch=$((patch + 1))
+            else
+              echo "No feat/fix/perf since $last: nothing to release"; exit 0
+            fi
+            version="$major.$minor.$patch"
           fi
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::$GITHUB_REF_NAME doesn't point to a commit of main"; exit 1
-          fi
+          echo "Releasing v$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   test:
     needs: check
+    if: needs.check.outputs.version != ''
     uses: ./.github/workflows/ci.yml
 
   macos:
@@ -66,8 +93,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Murmura ${{ github.ref_name }}
+          # Creates the tag on this commit when it doesn't exist yet (merge into main).
+          tagName: v${{ needs.check.outputs.version }}
+          releaseName: Murmura v${{ needs.check.outputs.version }}
+          releaseCommitish: ${{ github.sha }}
           releaseBody: |
             **macOS · Apple Silicon (M1+) · macOS 13+**
 

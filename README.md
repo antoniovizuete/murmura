@@ -51,11 +51,13 @@ hdiutil create -volname Murmura -srcfolder "$STAGE" -format UDZO -ov dmg/Murmura
 
 ## Releasing
 
-The version lives in git tags, not in the repo (the manifests say `0.0.0`). Tag a commit of `main` and push the tag:
+Merging a pull request into `main` releases automatically when the commits since the last `v*` tag call for it (conventional commits; with squash merges, the PR title counts):
 
-```bash
-git switch main && git pull
-git tag v0.4.1 && git push origin v0.4.1
-```
+| Commits | Bump |
+|---|---|
+| `feat` | minor |
+| `fix`, `perf` | patch |
+| `type!:` or `BREAKING CHANGE` | major (minor while 0.x) |
+| anything else (`docs`, `ci`, `chore`…) | no release |
 
-The Release workflow checks the tag is `vX.Y.Z` on `main`, runs the tests, stamps the version into the manifests inside the runner, builds the `.dmg` and publishes the release.
+The version lives only in git tags: the manifests say `0.0.0`, and the Release workflow stamps the version inside the runner, runs the tests, builds the `.dmg` and publishes `vX.Y.Z` (tagging the merged commit). To force a specific version, push a tag on a commit of `main`: `git tag v1.0.0 && git push origin v1.0.0`.
