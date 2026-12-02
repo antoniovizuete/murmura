@@ -210,6 +210,49 @@ pub fn follow_log<F: Fn(String)>(path: &Path, on_line: F) {
     }
 }
 
+/// PIDs listening on `port` whose command line mentions `marker`, so we never kill another app's server.
+fn listening_pids(port: u16, marker: &str) -> Vec<u32> {
+    let Some(out) = stdout_of(Command::new("/usr/sbin/lsof").args(["-nP", "-t", &format!("-iTCP:{port}"), "-sTCP:LISTEN"]))
+    else {
+        return vec![]; // lsof exits 1 when nothing listens
+    };
+    out.lines()
+        .filter_map(|l| l.trim().parse().ok())
+        .filter(|pid: &u32| {
+            stdout_of(Command::new("/bin/ps").args(["-o", "command=", "-p", &pid.to_string()]))
+                .is_some_and(|cmd| cmd.contains(marker))
+        })
+        .collect()
+}
+
+fn signal(pid: u32, sig: &str) {
+    let _ = Command::new("/bin/kill").args([sig, &pid.to_string()]).status();
+}
+
+/// Kills whatever mlx-audio server listens on `port`, even one the app didn't start (an orphan from a
+/// crash, or one launched by hand): SIGTERM, then SIGKILL after 5 s. Returns how many were stopped.
+pub fn kill_server(port: u16) -> Result<usize, String> {
+    kill_listening(port, "mlx_audio.server", Duration::from_secs(5))
+}
+
+fn kill_listening(port: u16, marker: &str, grace: Duration) -> Result<usize, String> {
+    let pids = listening_pids(port, marker);
+    pids.iter().for_each(|&pid| signal(pid, "-TERM"));
+    let deadline = std::time::Instant::now() + grace;
+    while !listening_pids(port, marker).is_empty() {
+        if std::time::Instant::now() >= deadline {
+            pids.iter().for_each(|&pid| signal(pid, "-KILL"));
+            thread::sleep(Duration::from_millis(300));
+            if !listening_pids(port, marker).is_empty() {
+                return Err(format!("No se pudo detener el servidor del puerto {port}"));
+            }
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    Ok(pids.len())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -284,5 +327,33 @@ mod tests {
     fn status_without_venv_reports_missing_python() {
         let s = status(&Paths { root: tmp("status") });
         assert_eq!((s.python, s.mlx_audio), (None, None));
+    }
+
+    /// A python listener whose argv carries `tag`, on a free port.
+    fn listener(tag: &str) -> (Child, u16) {
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let code = format!("import socket,time;s=socket.socket();s.bind(('127.0.0.1',{port}));s.listen();time.sleep(60)");
+        let child = Command::new("python3").args(["-c", &code, tag]).spawn().unwrap();
+        for _ in 0..50 {
+            if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+        (child, port)
+    }
+
+    #[test]
+    fn kill_listening_only_kills_matching_servers() {
+        let (mut other, other_port) = listener("someone-else");
+        assert_eq!(kill_listening(other_port, "murmura-test-server", Duration::from_secs(2)).unwrap(), 0);
+        assert!(matches!(other.try_wait(), Ok(None)), "foreign server must survive");
+        let _ = other.kill();
+
+        let (mut ours, port) = listener("murmura-test-server");
+        assert_eq!(kill_listening(port, "murmura-test-server", Duration::from_secs(2)).unwrap(), 1);
+        let _ = ours.wait();
+        assert!(std::net::TcpStream::connect(("127.0.0.1", port)).is_err());
+        assert_eq!(kill_listening(port, "murmura-test-server", Duration::from_secs(2)).unwrap(), 0);
     }
 }

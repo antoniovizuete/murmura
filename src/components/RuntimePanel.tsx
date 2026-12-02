@@ -1,4 +1,4 @@
-import { CheckCircle2, Download, Eraser, Loader2, Play, RefreshCw, Square, XCircle } from "lucide-react";
+import { CheckCircle2, Download, Eraser, Loader2, Play, RefreshCw, RotateCcw, Square, XCircle } from "lucide-react";
 import { LogView } from "@/components/LogView";
 import { Section } from "@/components/Section";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ function Row({ label, value, ok }: { label: string; value: string; ok: boolean }
 }
 
 export function RuntimePanel({ runtime }: { runtime: Runtime }) {
-  const { status, installLogs, serverLogs, installing, serverUp, managed, error, canManage } = runtime;
+  const { status, installLogs, serverLogs, installing, serverUp, managed, error, canManage, restarting } = runtime;
 
   const ready = Boolean(status?.mlxAudio);
   const s = t();
@@ -62,13 +62,19 @@ export function RuntimePanel({ runtime }: { runtime: Runtime }) {
         action={
           ready &&
           canManage &&
-          (managed ? (
-            <Button variant="outline" size="sm" onClick={runtime.stop}>
-              <Square className="size-4" />
-              {r.stop}
-            </Button>
+          (serverUp || managed || restarting ? (
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={runtime.restart} disabled={restarting} title={r.restartHint}>
+                {restarting ? <Loader2 className="size-4 animate-spin" /> : <RotateCcw className="size-4" />}
+                {r.restart}
+              </Button>
+              <Button variant="outline" size="sm" onClick={runtime.stop} disabled={restarting} title={managed ? undefined : r.stopExternalHint}>
+                <Square className="size-4" />
+                {r.stop}
+              </Button>
+            </div>
           ) : (
-            <Button variant="outline" size="sm" onClick={runtime.start} disabled={serverUp}>
+            <Button variant="outline" size="sm" onClick={runtime.start}>
               <Play className="size-4" />
               {r.start}
             </Button>
