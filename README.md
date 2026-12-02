@@ -51,4 +51,11 @@ hdiutil create -volname Murmura -srcfolder "$STAGE" -format UDZO -ov dmg/Murmura
 
 ## Releasing
 
-Bump `version` in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, then merge into `main` through a pull request. The Release workflow runs the tests, builds the `.dmg` and publishes `vX.Y.Z` when that version has no release yet; other merges do nothing.
+The version lives in git tags, not in the repo (the manifests say `0.0.0`). Tag a commit of `main` and push the tag:
+
+```bash
+git switch main && git pull
+git tag v0.4.1 && git push origin v0.4.1
+```
+
+The Release workflow checks the tag is `vX.Y.Z` on `main`, runs the tests, stamps the version into the manifests inside the runner, builds the `.dmg` and publishes the release.
