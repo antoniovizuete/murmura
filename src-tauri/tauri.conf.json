@@ -41,6 +41,15 @@
     "macOS": {
       "signingIdentity": "-",
       "minimumSystemVersion": "13.0"
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDAwQzgzMkMxQzg5MDkzNEEKUldSS2s1REl3VExJQUcwbjRZVjNYYlJ1ak9PQlE3WEZtbHhZWHptZ1hvbE5OT2JSdVdoZ1N4T2QK",
+      "endpoints": [
+        "https://github.com/antoniovizuete/murmura/releases/latest/download/latest.json"
+      ]
     }
   }
 }

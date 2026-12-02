@@ -267,6 +267,20 @@ const es = {
     onlyManaged:
       "Sin actividad. Si arrancas el servidor a mano, añade `2>&1 | tee -a ~/Library/Application\\ Support/io.github.antoniovizuete.murmura/logs/server.log` para ver sus logs aquí.",
   },
+  updates: {
+    available: (v: string) => `Murmura ${v} está disponible.`,
+    installing: (pct: number | null) => (pct === null ? "Descargando la actualización…" : `Descargando la actualización… ${pct} %`),
+    busy: "Espera a que termine la generación en curso",
+    install: "Actualizar y reiniciar",
+    later: "Más tarde",
+    title: "Actualizaciones",
+    description: "Murmura busca versiones nuevas al arrancar. La actualización se descarga, se verifica su firma y la app se reinicia.",
+    current: (v: string) => `Versión instalada: ${v}`,
+    check: "Buscar actualizaciones",
+    checking: "Buscando…",
+    upToDate: "Tienes la última versión.",
+    failed: (e: string) => `No se pudo comprobar: ${e}`,
+  },
   settings: {
     language: "Idioma",
     languageDescription: "Idioma de la interfaz.",
@@ -526,6 +540,20 @@ const en: Strings = {
     noActivity: "No activity.",
     onlyManaged:
       "No activity. If you start the server by hand, append `2>&1 | tee -a ~/Library/Application\\ Support/io.github.antoniovizuete.murmura/logs/server.log` to see its logs here.",
+  },
+  updates: {
+    available: (v: string) => `Murmura ${v} is available.`,
+    installing: (pct: number | null) => (pct === null ? "Downloading the update…" : `Downloading the update… ${pct}%`),
+    busy: "Wait for the current generation to finish",
+    install: "Update and restart",
+    later: "Later",
+    title: "Updates",
+    description: "Murmura looks for new versions at launch. The update is downloaded, its signature verified, and the app restarts.",
+    current: (v: string) => `Installed version: ${v}`,
+    check: "Check for updates",
+    checking: "Checking…",
+    upToDate: "You have the latest version.",
+    failed: (e: string) => `Couldn't check: ${e}`,
   },
   settings: {
     language: "Language",

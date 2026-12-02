@@ -24,6 +24,12 @@ xattr -dr com.apple.quarantine /Applications/Murmura.app
 
 Solo hace falta la primera vez.
 
+## Actualizaciones
+
+Desde la versión 0.6, Murmura busca versiones nuevas al arrancar. Si hay una, aparece un aviso arriba: **Actualizar y reiniciar** la descarga, comprueba su firma y reinicia la app. También puedes buscarla a mano en **Ajustes → Actualizaciones**.
+
+Si tienes la 0.5 o una anterior, descarga la nueva versión a mano una única vez.
+
 ## Dónde guarda los datos
 
 Todo vive en `~/Library/Application Support/io.github.antoniovizuete.murmura/`:
