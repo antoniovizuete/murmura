@@ -1,10 +1,10 @@
 name: Release
 
-# Merging a version bump into main publishes that version; other pushes are a no-op.
+# Pushing a tag vX.Y.Z on a commit of main publishes that version. The version lives only in the tag:
+# it's written into the manifests inside the runner and never committed, so nothing writes to main.
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
+    tags: ["v*.*.*"]
 
 permissions:
   contents: write
@@ -18,25 +18,23 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
-      release: ${{ steps.v.outputs.release }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - id: v
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(jq -r .version src-tauri/tauri.conf.json)
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if gh release view "v$version" >/dev/null 2>&1; then
-            echo "v$version already released"
-            echo "release=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "release=true" >> "$GITHUB_OUTPUT"
+          version="${GITHUB_REF_NAME#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME is not vX.Y.Z"; exit 1
           fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME doesn't point to a commit of main"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   test:
     needs: check
-    if: needs.check.outputs.release == 'true'
     uses: ./.github/workflows/ci.yml
 
   macos:
@@ -56,15 +54,20 @@ jobs:
         with:
           workspaces: src-tauri
       - run: pnpm install --frozen-lockfile
+      - name: Stamp version from the tag
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          jq --arg v "$VERSION" '.version = $v' src-tauri/tauri.conf.json > tmp.json && mv tmp.json src-tauri/tauri.conf.json
+          jq --arg v "$VERSION" '.version = $v' package.json > tmp.json && mv tmp.json package.json
+          sed -i '' "s/^version = \".*\"/version = \"$VERSION\"/" src-tauri/Cargo.toml
       # Ad-hoc signed (tauri.conf.json signingIdentity "-"); no Developer ID / notarization yet.
-      # tauri-action creates the tag on the merged commit.
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: v${{ needs.check.outputs.version }}
-          releaseName: Murmura v${{ needs.check.outputs.version }}
-          releaseCommitish: ${{ github.sha }}
+          tagName: ${{ github.ref_name }}
+          releaseName: Murmura ${{ github.ref_name }}
           releaseBody: |
             **macOS · Apple Silicon (M1+) · macOS 13+**
 
