@@ -92,6 +92,9 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signs the updater bundle (.app.tar.gz.sig) and lets tauri-action publish latest.json.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: "" # key generated without password (~/.tauri/murmura.key)
         with:
           # Creates the tag on this commit when it doesn't exist yet (merge into main).
           tagName: v${{ needs.check.outputs.version }}

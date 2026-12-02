@@ -11,6 +11,7 @@ macOS desktop app for Qwen3-TTS on Apple Silicon: clone a voice, use a preset vo
 - **Design voice**: Qwen3-TTS VoiceDesign, a voice from a text description.
 - **Projects**: split a long text into segments, generate them in a queue, regenerate only the ones that fail, and export numbered or joined WAVs.
 - History with every option and seed, A/B takes, streaming, audio trimming.
+- In-app updates: checks GitHub Releases at launch and installs signed updates.
 
 Requires an Apple Silicon Mac with macOS 13 or later. The UI is available in English and Spanish.
 

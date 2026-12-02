@@ -6,7 +6,9 @@ import { ProjectsPanel } from "@/components/ProjectsPanel";
 import { ReferencesPanel } from "@/components/ReferencesPanel";
 import { RuntimePanel } from "@/components/RuntimePanel";
 import { SettingsPanel } from "@/components/SettingsPanel";
+import { UpdateBanner } from "@/components/UpdateBanner";
 import { useRuntime } from "@/hooks/useRuntime";
+import { useUpdater } from "@/hooks/useUpdater";
 import { DEFAULT_FORM, parseParams, type GenerateForm } from "@/lib/generateForm";
 import { listGenerations, type Generation } from "@/lib/generations";
 import { resolveLocale, setLocale, t } from "@/lib/i18n";
@@ -45,6 +47,7 @@ export default function App() {
   const [queueRunning, setQueueRunning] = useState(false);
   const [restored, setRestored] = useState<{ generation: Generation } | null>(null);
   const runtime = useRuntime(settings.serverUrl);
+  const updater = useUpdater();
 
   const refresh = useCallback(async () => setReferences(await listReferences()), []);
   const refreshGenerations = useCallback(async () => setGenerations(await listGenerations()), []);
@@ -125,6 +128,7 @@ export default function App() {
       </aside>
 
       <main className="flex min-w-0 flex-1 flex-col">
+        <UpdateBanner updater={updater} busy={generating || queueRunning} />
         <header data-tauri-drag-region className="shrink-0 border-b px-8 pt-10 pb-4">
           <h1 className="text-xl font-semibold tracking-tight">{current.title}</h1>
           <p className="text-sm text-muted-foreground">{current.description}</p>
@@ -169,7 +173,7 @@ export default function App() {
             )}
             {page === "voices" && <ReferencesPanel references={references} onReferencesChange={refresh} />}
             {page === "runtime" && <RuntimePanel runtime={runtime} />}
-            {page === "settings" && <SettingsPanel settings={settings} onSettingsChange={updateSettings} />}
+            {page === "settings" && <SettingsPanel settings={settings} onSettingsChange={updateSettings} updater={updater} busy={generating || queueRunning} />}
           </div>
         </div>
       </main>
