@@ -1,35 +1,39 @@
-# Primeros pasos
+# First steps
 
-## 1. Instalar el entorno
-
-La primera vez, ve a **Entorno** y pulsa **Instalar**. Murmura instala, dentro de su carpeta de datos y sin tocar el Python del sistema:
-
-1. [uv](https://docs.astral.sh/uv/) (solo si no lo tienes ya),
-2. Python 3.12,
-3. `mlx-audio[tts,server]` desde PyPI.
-
-Al terminar arranca el servidor de mlx-audio. El punto de la esquina inferior izquierda se pone verde: **Servidor activo**.
-
-A partir de ahí, la app arranca el servidor al abrirse y lo para al cerrarse. Para actualizar mlx-audio, vuelve a **Entorno → Actualizar mlx-audio**.
-
-## 2. Generar el primer audio
-
-1. Ve a **Generar** y elige un modo: [Clonar voz](./clone-voice), [Voz predefinida](./preset-voices) o [Diseñar voz](./voice-design).
-2. Escribe el texto en el recuadro inferior.
-3. Pulsa **Generar**.
-
-::: tip La primera vez tarda
-Cada modelo se descarga la primera vez que se usa (de 1 a 4 GB). Las siguientes generaciones empiezan al momento.
+::: info
+The interface follows your system language (English or Spanish). You can change it in **Settings → Language**.
 :::
 
-## 3. Historial
+## 1. Install the environment
 
-Cada audio generado se guarda en **Historial** con su texto y todas sus opciones (incluida la seed). Desde ahí puedes:
+On first launch, go to **Environment** and click **Install**. Murmura installs, inside its data folder and without touching the system Python:
 
-- escucharlo, descargarlo o borrarlo (también varios a la vez),
-- recortarlo,
-- **Restaurar en Generar**: vuelve a cargar el texto y las opciones exactas para repetirlo o ajustarlo.
+1. [uv](https://docs.astral.sh/uv/) (only if you don't have it already),
+2. Python 3.12,
+3. `mlx-audio[tts,server]` from PyPI.
 
-## Ajustes
+When it finishes it starts the mlx-audio server. The dot in the bottom-left corner turns green: **Server running**.
 
-En **Ajustes** eliges el idioma de la interfaz (por defecto, el del sistema), el modelo de cada modo (0.6B es más rápido; 1.7B suena mejor) y la URL del servidor. La app solo gestiona servidores en `localhost`; si apuntas a otro, tendrás que arrancarlo tú.
+From then on, the app starts the server when it opens and stops it when it quits. To update mlx-audio, go back to **Environment → Update mlx-audio**.
+
+## 2. Generate your first audio
+
+1. Go to **Generate** and pick a mode: [Clone a voice](./clone-voice), [Preset voice](./preset-voices) or [Design a voice](./voice-design).
+2. Type the text in the box at the bottom.
+3. Click **Generate**.
+
+::: tip The first time is slow
+Each model is downloaded the first time you use it (1–4 GB). After that, generation starts right away.
+:::
+
+## 3. History
+
+Every generated audio is saved in **History** with its text and all its options (including the seed). From there you can:
+
+- play, download or delete it (also several at once),
+- trim it,
+- **Restore in Generate**: reload the exact text and options to repeat or tweak it.
+
+## Settings
+
+In **Settings** you choose the interface language (the system one by default), the model for each mode (0.6B is faster; 1.7B sounds better) and the server URL. The app only manages servers on `localhost`; if you point it elsewhere, you start that server yourself.

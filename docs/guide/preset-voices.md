@@ -1,28 +1,26 @@
-# Voces predefinidas
+# Preset voices
 
-Usa el modelo **CustomVoice** de Qwen3-TTS, que trae 9 voces:
+Uses the Qwen3-TTS **CustomVoice** model, which ships 9 voices:
 
-| Voz | Idioma nativo |
+| Voice | Native language |
 | --- | --- |
-| Vivian, Serena, Uncle_Fu | chino |
-| Dylan | chino, dialecto de Pekín |
-| Eric | chino, dialecto de Sichuan |
-| Ryan, Aiden | inglés |
-| Ono_Anna | japonés |
-| Sohee | coreano |
+| Vivian, Serena, Uncle_Fu | Chinese |
+| Dylan | Chinese, Beijing dialect |
+| Eric | Chinese, Sichuan dialect |
+| Ryan, Aiden | English |
+| Ono_Anna | Japanese |
+| Sohee | Korean |
 
-Todas pueden hablar los demás idiomas, pero suenan más naturales en el suyo. Ninguna es nativa en castellano: para eso, [clona una voz](./clone-voice).
+All of them can speak the other languages, but sound most natural in their own. None is a native Spanish speaker: for that, [clone a voice](./clone-voice).
 
-## Emoción o estilo
+## Emotion or style
 
-El campo **Emoción o estilo** (opcional) acepta una instrucción en lenguaje natural, por ejemplo:
+The **Emotion or style** (optional) field takes a plain-language instruction, for example:
 
 - `Very happy and excited.`
-- `Susurrando, como si contara un secreto.`
-- `Tono serio de noticiario.`
+- `Whispering, as if telling a secret.`
+- `Serious newsreader tone.`
 
-Las instrucciones en inglés suelen funcionar mejor.
+## Dialects
 
-## Dialectos
-
-Además de los idiomas normales, este modo permite **chino (dialecto de Pekín)** y **chino (dialecto de Sichuan)**.
+Besides the regular languages, this mode supports **Chinese (Beijing dialect)** and **Chinese (Sichuan dialect)**.

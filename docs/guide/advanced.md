@@ -1,26 +1,26 @@
-# Opciones avanzadas
+# Advanced options
 
-Se abren en el panel derecho de **Generar** (**Mostrar opciones avanzadas**). Cada una tiene una ayuda (?) en la app. Los valores por defecto son los de Qwen3-TTS.
+They open in the right-hand panel of **Generate** (**Show advanced options**). Each has a help tooltip (?) in the app. Defaults are the Qwen3-TTS ones.
 
-| Opción | Por defecto | Qué hace |
+| Option | Default | What it does |
 | --- | --- | --- |
-| Temperature | 0.9 | Aleatoriedad. Más baja: más estable y monótona; más alta: más expresiva, pero puede trabarse o inventar sonidos. |
-| Top P | 1.0 | Solo elige entre los tokens que suman esta probabilidad. Bajarlo hace la voz más conservadora. |
-| Top K | 50 | Solo elige entre los K tokens más probables. Menos = más predecible. |
-| Repetition penalty | 1.05 | Evita bucles y repeticiones. Al clonar con transcripción, el servidor usa como mínimo 1.5. |
-| Max tokens | 8192 | Longitud máxima: 12 tokens ≈ 1 s, así que 8192 ≈ 11 min. Si el audio se corta, súbelo. |
-| Seed | aleatoria | Misma seed y mismas opciones = mismo audio. Si la dejas vacía se usa una aleatoria, que queda guardada en el historial. |
+| Temperature | 0.9 | Randomness. Lower: steadier and flatter; higher: more expressive, but may stutter or invent sounds. |
+| Top P | 1.0 | Only picks from the tokens that add up to this probability. Lowering it makes the voice more conservative. |
+| Top K | 50 | Only picks from the K most likely tokens. Fewer = more predictable. |
+| Repetition penalty | 1.05 | Prevents loops and repeats. When cloning with a transcript, the server uses at least 1.5. |
+| Max tokens | 8192 | Maximum length: 12 tokens ≈ 1 s, so 8192 ≈ 11 min. If the audio is cut short, raise it. |
+| Seed | random | Same seed and options = same audio. Left empty, a random one is used and saved in the history. |
 
 ## Streaming
 
-Con **Streaming** activado, el audio empieza a sonar mientras se genera. **Intervalo (s)** marca cada cuánto llega un trozo nuevo.
+With **Streaming** on, audio starts playing while it is generated. **Interval (s)** sets how often a new chunk arrives.
 
-## Generar con alternativa
+## Generate with an alternative
 
-En el desplegable junto a **Generar**, **Generar con alternativa** crea dos versiones (A y B) con seeds distintas. Escucha las dos y elige la que se guarda en el historial.
+In the dropdown next to **Generate**, **Generate with alternative** creates two takes (A and B) with different seeds. Listen to both and choose the one saved to the history.
 
-Tarda aproximadamente el doble que una generación normal.
+It takes about twice as long as a normal generation.
 
-## Limpiar
+## Clear
 
-**Limpiar** borra el texto y el audio, pero mantiene la voz y las opciones.
+**Clear** removes the text and the audio, but keeps the voice and the options.

@@ -1,42 +1,42 @@
-# Solución de problemas
+# Troubleshooting
 
-## macOS no deja abrir la app
+## macOS won't open the app
 
-Ver [Primer arranque](./install#primer-arranque-aviso-de-macos).
+See [First launch](./install#first-launch-macos-warning).
 
-## «El servidor no responde»
+## "The server is not responding"
 
-1. Ve a **Entorno** y comprueba que todos los componentes están en verde. Si falta alguno, pulsa **Instalar**.
-2. Pulsa **Arrancar** y mira los logs del servidor debajo.
-3. Comprueba en **Ajustes** que la URL es `http://localhost:8000` (u otro puerto libre en `localhost`).
+1. Go to **Environment** and check every component is green. If one is missing, click **Install**.
+2. Click **Start** and check the server logs below.
+3. Check in **Settings** that the URL is `http://localhost:8000` (or another free port on `localhost`).
 
-Si otro programa ya ocupa ese puerto, cambia el puerto en la URL.
+If another program already uses that port, change the port in the URL.
 
-### Ver los logs de un servidor arrancado a mano
+### See logs from a server you started by hand
 
-La app muestra todo lo que se escribe en `logs/server.log`, dentro de su carpeta de datos. Si arrancas el servidor desde la terminal, redirige su salida a ese fichero:
+The app shows everything written to `logs/server.log` in its data folder. If you start the server from a terminal, send its output to that file:
 
 ```bash
 ~/Library/Application\ Support/io.github.antoniovizuete.murmura/venv/bin/python -m mlx_audio.server --port 8000 2>&1 \
   | tee -a ~/Library/Application\ Support/io.github.antoniovizuete.murmura/logs/server.log
 ```
 
-## La primera generación tarda mucho
+## The first generation takes very long
 
-Se está descargando el modelo (de 1 a 4 GB). Solo pasa la primera vez con cada modelo.
+The model is being downloaded (1–4 GB). It only happens the first time for each model.
 
-## El audio clonado empieza con trozos de la referencia
+## Cloned audio starts with bits of the reference
 
-El audio de referencia termina de golpe o la transcripción no coincide. Ver [Consejos para un buen audio de referencia](./clone-voice#consejos-para-un-buen-audio-de-referencia).
+The reference clip ends abruptly or the transcript doesn't match. See [Tips for a good reference clip](./clone-voice#tips-for-a-good-reference-clip).
 
-## El audio se corta antes de terminar el texto
+## Audio stops before the text ends
 
-Sube **Max tokens** en [Opciones avanzadas](./advanced).
+Raise **Max tokens** in [Advanced options](./advanced).
 
-## La voz se traba, repite o inventa sonidos
+## The voice stutters, repeats or invents sounds
 
-Baja **Temperature** (p. ej. a 0.7) o sube un poco **Repetition penalty**.
+Lower **Temperature** (e.g. to 0.7) or raise **Repetition penalty** slightly.
 
-## Empezar de cero
+## Start from scratch
 
-Cierra la app y borra `~/Library/Application Support/io.github.antoniovizuete.murmura/`. Se pierden las voces y el historial.
+Quit the app and delete `~/Library/Application Support/io.github.antoniovizuete.murmura/`. Voices and history are lost.

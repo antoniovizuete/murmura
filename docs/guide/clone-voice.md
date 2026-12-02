@@ -1,35 +1,35 @@
-# Clonar voz
+# Clone a voice
 
-Usa el modelo **Base** de Qwen3-TTS: le das un audio de una persona y genera cualquier texto con esa voz.
+Uses the Qwen3-TTS **Base** model: give it a recording of someone and it speaks any text with that voice.
 
-## Guardar una voz
+## Save a voice
 
-En **Voces → Nueva voz**:
+In **Voices → New voice**:
 
-1. Elige un audio (WAV o MP3) de **5 a 15 segundos**.
-2. Recórtalo si hace falta: arrastra los extremos para quitar lo que sobra al principio o al final.
-3. Escribe la **transcripción exacta** de lo que se oye.
-4. **Guardar voz**.
+1. Pick an audio file (WAV or MP3) of **5 to 15 seconds**.
+2. Trim it if needed: drag the handles to cut what's left over at the start or end.
+3. Type the **exact transcript** of what is said.
+4. **Save voice**.
 
-Las voces se guardan en la base de datos local con el audio incluido, así que puedes borrar el fichero original.
+Voices are stored in the local database with the audio included, so you can delete the original file.
 
-## Generar con la voz
+## Generate with the voice
 
-En **Generar**, modo **Clonar voz**, elige la voz y escribe el texto.
+In **Generate**, mode **Clone voice**, pick the voice and type the text.
 
-**Usar la transcripción** (activado por defecto) le pasa al modelo el texto del audio de referencia. Suele copiar mejor la voz, pero exige que la transcripción coincida con lo que se oye. Si lo desactivas, el modelo clona solo a partir del timbre.
+**Use the transcript** (on by default) passes the reference transcript to the model. It usually copies the voice better, but the transcript must match what is heard. Turn it off and the model clones from the timbre only.
 
-## Consejos para un buen audio de referencia
+## Tips for a good reference clip
 
-- Una sola persona, sin música ni ruido de fondo.
-- Habla natural y clara, con el tono que quieres obtener.
-- **Que no termine de golpe.** Si el audio se corta a mitad de palabra, el modelo tiende a «colar» trozos de la referencia al principio del resultado. Recorta hasta una pausa y deja unas décimas de silencio al final.
-- Si quitas palabras al recortar, **edita la transcripción** para que coincida con lo que queda.
+- One speaker, no music or background noise.
+- Natural, clear speech, in the tone you want to get.
+- **Don't let it end abruptly.** If the clip is cut mid-word, the model tends to leak bits of the reference into the start of the output. Trim to a pause and leave a few tenths of a second of silence at the end.
+- If you remove words while trimming, **edit the transcript** to match what's left.
 
-::: warning Si el resultado empieza con trozos de la referencia
-Es casi siempre un final abrupto o una transcripción que no coincide. Recorta el final de la voz o desactiva **Usar la transcripción**.
+::: warning If the output starts with bits of the reference
+It is almost always an abrupt ending or a transcript that doesn't match. Trim the end of the voice or turn off **Use the transcript**.
 :::
 
-## Idioma
+## Language
 
-Elige el idioma del texto o déjalo en **Automático**. La voz se puede clonar en un idioma distinto al del audio de referencia.
+Pick the language of the text or leave it on **Auto**. The voice can speak a different language from the reference clip.

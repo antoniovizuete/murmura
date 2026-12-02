@@ -17,7 +17,7 @@ Requires an Apple Silicon Mac with macOS 13 or later. The UI is available in Eng
 
 ## Install
 
-Download the `.dmg` from [Releases](https://github.com/antoniovizuete/murmura/releases/latest) and see the [install guide](https://antoniovizuete.github.io/murmura/en/guide/install) (unsigned builds need a one-off Gatekeeper bypass).
+Download the `.dmg` from [Releases](https://github.com/antoniovizuete/murmura/releases/latest) and see the [install guide](https://antoniovizuete.github.io/murmura/guide/install) (unsigned builds need a one-off Gatekeeper bypass).
 
 ## Development
 
