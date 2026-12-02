@@ -5,13 +5,8 @@ import {
   ChevronDown,
   Copy,
   Eraser,
-  ChevronRight,
-  Dices,
   Download,
-  Info,
   Loader2,
-  PanelRightClose,
-  PanelRightOpen,
   Sparkles,
   Square,
 } from "lucide-react";
@@ -20,13 +15,7 @@ import { MiniPlayer } from "@/components/MiniPlayer";
 import { Section } from "@/components/Section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { otherSeed, randomSeed, type GenerateForm } from "@/lib/generateForm";
 import {
@@ -41,20 +30,14 @@ import {
 import { t } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
 import { createPcmPlayer } from "@/lib/pcmPlayer";
-import {
-  buildSpeechRequest,
-  languagesFor,
-  modelLabel,
-  SAMPLE_RATE,
-  SAMPLING_FIELDS,
-  SPEAKERS,
-  VARIANTS,
-  type Variant,
-} from "@/lib/qwen";
+import { languagesFor, SAMPLE_RATE } from "@/lib/qwen";
 import { referenceAudioPath, type Reference } from "@/lib/references";
 import type { Settings } from "@/lib/settings";
 import { synthesize, synthesizeStream } from "@/lib/speech";
-import { cn } from "@/lib/utils";
+import { generationMeta, speechBody } from "@/lib/synthesizeForm";
+import { AdvancedOptions } from "@/components/AdvancedOptions";
+import { VoiceFields } from "@/components/VoiceFields";
+import { SimpleSelect } from "@/components/formFields";
 
 type Props = {
   settings: Settings;
@@ -69,6 +52,8 @@ type Props = {
   restored: { generation: Generation } | null;
   /** Whether the Generate page is on screen (notifications are skipped while the user is watching it). */
   visible: boolean;
+  /** A project queue is running: one local GPU, so don't generate meanwhile. */
+  blocked: boolean;
 };
 
 /** `load` is lazy so a restored history entry is only fetched when played. */
@@ -79,57 +64,6 @@ type Choice = { seq: number; blob: Blob; seed: string; meta: NewGeneration };
 type Result = { seq: number; text: string; load: () => Promise<Blob>; bytes: number; generation: Generation | null };
 
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-1 gap-2">
-      <Label htmlFor={htmlFor}>{label}</Label>
-      {children}
-    </div>
-  );
-}
-
-function Help({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button type="button" aria-label={t().generate.help(label)} className="text-muted-foreground hover:text-foreground">
-          <Info className="size-3.5" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="left" className="max-w-64">
-        {children}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
-function SimpleSelect({
-  value,
-  onChange,
-  placeholder,
-  options,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  placeholder?: string;
-  options: readonly (readonly [string, string])[];
-}) {
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="w-full">
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map(([id, label]) => (
-          <SelectItem key={id} value={id}>
-            {label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
 
 // Kept mounted while hidden (see App) so an in-flight generation survives navigation.
 export function GeneratePanel({
@@ -143,6 +77,7 @@ export function GeneratePanel({
   onBusyChange,
   restored,
   visible,
+  blocked,
 }: Props) {
   const s = t();
   const g = s.generate;
@@ -151,7 +86,6 @@ export function GeneratePanel({
   const [result, setResult] = useState<Result | null>(null);
   const [choices, setChoices] = useState<Choice[] | null>(null);
   const [saveStatus, setSaveStatus] = useState("");
-  const [advancedOpen, setAdvancedOpen] = useState(true);
   const abortRef = useRef<AbortController | null>(null);
   const playerRef = useRef<ReturnType<typeof createPcmPlayer> | null>(null);
   const seqRef = useRef(0);
@@ -178,15 +112,6 @@ export function GeneratePanel({
   const model = settings.models[variant];
   const shownText = choices?.[0].meta.text ?? result?.text;
 
-  function changeVariant(v: Variant) {
-    // Dialects only exist for CustomVoice.
-    onFormChange((f) => ({
-      ...f,
-      variant: v,
-      language: languagesFor(v).some(([id]) => id === f.language) ? f.language : "auto",
-    }));
-  }
-
   async function generate(alternative = false) {
     setBusy(true);
     setError("");
@@ -202,32 +127,11 @@ export function GeneratePanel({
       const seed = sampling.seed?.trim() || String(randomSeed());
       const seeds = alternative ? [seed, String(otherSeed(seed))] : [seed];
       const forms = seeds.map((s): GenerateForm => ({ ...form, stream, sampling: { ...sampling, seed: s } }));
+      const ctx = { model, reference: selectedRef };
       const refAudioPath = selectedRef ? await referenceAudioPath(selectedRef.id) : undefined;
-      const bodyFor = (used: GenerateForm) =>
-        buildSpeechRequest({
-          variant,
-          model,
-          text: used.text,
-          language: used.language,
-          refAudioPath,
-          refText: used.useTranscript ? selectedRef?.refText : undefined,
-          speaker: used.speaker,
-          instruct: variant === "voice_design" ? used.voiceDescription : used.styleInstruct,
-          sampling: used.sampling,
-          stream: used.stream,
-          streamingInterval: interval,
-        });
-      const bodies = forms.map(bodyFor);
-      const voice =
-        variant === "base" ? (selectedRef?.name ?? g.cloneVoiceName) : variant === "custom_voice" ? form.speaker : g.designedVoiceName;
+      const bodies = forms.map((used) => speechBody(used, ctx, refAudioPath));
       // Captured now so choosing later isn't affected by edits made in the meantime.
-      const metaFor = (used: GenerateForm): NewGeneration => ({
-        text: used.text.trim(),
-        variant,
-        voice,
-        model,
-        params: JSON.stringify(used),
-      });
+      const metaFor = (used: GenerateForm) => generationMeta(used, ctx);
 
       setResult(null);
       setChoices(null);
@@ -321,81 +225,13 @@ export function GeneratePanel({
               </div>
             )}
 
-            <Section
-              title={g.voice}
-              description={s.variants[variant].description}
-              action={<Badge variant="outline">{modelLabel(model)}</Badge>}
-            >
-              <Tabs value={variant} onValueChange={(v) => changeVariant(v as Variant)}>
-                <TabsList className="w-full">
-                  {VARIANTS.map((v) => (
-                    <TabsTrigger key={v} value={v}>
-                      {s.variants[v].label}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
-
-              {variant === "base" &&
-                (references.length === 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => onNavigate("voices")}
-                    className="flex items-center justify-between rounded-lg border border-dashed px-4 py-3 text-left text-sm hover:bg-muted/50"
-                  >
-                    <span>
-                      <span className="font-medium">{g.noVoices}</span>{" "}
-                      <span className="text-muted-foreground">{g.addOne}</span>
-                    </span>
-                    <ChevronRight className="size-4 text-muted-foreground" />
-                  </button>
-                ) : (
-                  <Field label={g.referenceVoice}>
-                    <SimpleSelect
-                      value={form.refId}
-                      onChange={(refId) => set({ refId })}
-                      placeholder={form.refId ? g.voiceGone : g.pickVoice}
-                      options={references.map((r) => [String(r.id), r.name] as const)}
-                    />
-                    {selectedRef && (
-                      <p className="line-clamp-2 text-xs text-muted-foreground italic">«{selectedRef.refText}»</p>
-                    )}
-                  </Field>
-                ))}
-
-              {variant === "custom_voice" && (
-                <div className="grid grid-cols-2 gap-4">
-                  <Field label={g.voice}>
-                    <SimpleSelect
-                      value={form.speaker}
-                      onChange={(speaker) => set({ speaker })}
-                      placeholder={g.pickVoice}
-                      options={SPEAKERS.map((sp) => [sp.id, `${sp.id.replace("_", " ")} · ${s.languages[sp.lang]}`] as const)}
-                    />
-                  </Field>
-                  <Field label={g.style} htmlFor="style">
-                    <Input
-                      id="style"
-                      placeholder={g.stylePlaceholder}
-                      value={form.styleInstruct}
-                      onChange={(e) => set({ styleInstruct: e.target.value })}
-                    />
-                  </Field>
-                </div>
-              )}
-
-              {variant === "voice_design" && (
-                <Field label={g.description} htmlFor="design">
-                  <Textarea
-                    id="design"
-                    rows={3}
-                    placeholder={g.descriptionPlaceholder}
-                    value={form.voiceDescription}
-                    onChange={(e) => set({ voiceDescription: e.target.value })}
-                  />
-                </Field>
-              )}
-            </Section>
+            <VoiceFields
+              form={form}
+              onFormChange={onFormChange}
+              references={references}
+              model={model}
+              onNavigate={onNavigate}
+            />
 
             <Section
               title={g.text}
@@ -499,7 +335,7 @@ export function GeneratePanel({
             )}
             {!busy && (
               <div className="flex">
-                <Button className="rounded-r-none" onClick={() => generate()}>
+                <Button className="rounded-r-none" onClick={() => generate()} disabled={blocked}>
                   <Sparkles className="size-4" />
                   {g.generate}
                 </Button>
@@ -507,6 +343,7 @@ export function GeneratePanel({
                   <DropdownMenuTrigger asChild>
                     <Button
                       className="rounded-l-none border-l border-primary-foreground/20 px-2"
+                      disabled={blocked}
                       aria-label={g.moreWays}
                     >
                       <ChevronDown className="size-4" />
@@ -525,103 +362,7 @@ export function GeneratePanel({
         </footer>
       </div>
 
-      <aside
-        aria-label={g.advanced}
-        className={cn("flex shrink-0 flex-col border-l bg-muted/30", advancedOpen ? "w-80" : "w-12")}
-      >
-        <div className="flex h-12 shrink-0 items-center gap-2 border-b px-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            aria-expanded={advancedOpen}
-            aria-label={advancedOpen ? g.collapseAdvanced : g.showAdvanced}
-            title={advancedOpen ? g.collapseAdvanced : g.advanced}
-            onClick={() => setAdvancedOpen((o) => !o)}
-          >
-            {advancedOpen ? <PanelRightClose className="size-4" /> : <PanelRightOpen className="size-4" />}
-          </Button>
-          {advancedOpen && <span className="text-sm font-medium">{g.advanced}</span>}
-        </div>
-
-        {advancedOpen && (
-          <div className="grid flex-1 content-start gap-5 overflow-y-auto p-4 select-text">
-            {variant === "base" && (
-              <div className="flex items-start gap-2">
-                <Checkbox
-                  id="useTranscript"
-                  className="mt-0.5"
-                  checked={form.useTranscript}
-                  onCheckedChange={(c) => set({ useTranscript: c === true })}
-                />
-                <Label htmlFor="useTranscript" className="font-normal">
-                  {g.useTranscript}
-                </Label>
-                <Help label={g.useTranscript}>{g.useTranscriptHelp}</Help>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-3">
-              {SAMPLING_FIELDS.map((f) => (
-                <div key={f.key} className={cn("grid gap-2", f.key === "seed" && "col-span-2")}>
-                  <div className="flex items-center gap-1">
-                    <Label htmlFor={f.key}>{f.label}</Label>
-                    <Help label={f.label}>
-                      {s.sampling[f.key].help}
-                      {f.default && g.defaultValue(f.default)}
-                    </Help>
-                  </div>
-                  <div className="flex gap-1.5">
-                    <Input
-                      id={f.key}
-                      inputMode="decimal"
-                      placeholder={f.key === "seed" ? g.random : f.default}
-                      value={sampling[f.key] ?? ""}
-                      onChange={(e) => onFormChange((s) => ({ ...s, sampling: { ...s.sampling, [f.key]: e.target.value } }))}
-                    />
-                    {f.key === "seed" && (
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="shrink-0"
-                        aria-label={g.randomSeed}
-                        title={g.randomSeed}
-                        onClick={() => onFormChange((s) => ({ ...s, sampling: { ...s.sampling, seed: String(randomSeed()) } }))}
-                      >
-                        <Dices className="size-4" />
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="grid gap-3 border-t pt-4">
-              <div className="flex items-center gap-2">
-                <Checkbox id="stream" checked={form.stream} onCheckedChange={(c) => set({ stream: c === true })} />
-                <Label htmlFor="stream" className="font-normal">
-                  Streaming
-                </Label>
-                <Help label="Streaming">{g.streamingHelp}</Help>
-              </div>
-              {form.stream && (
-                <div className="grid gap-2">
-                  <div className="flex items-center gap-1">
-                    <Label htmlFor="interval">{g.interval}</Label>
-                    <Help label={g.intervalShort}>{g.intervalHelp}</Help>
-                  </div>
-                  <Input
-                    id="interval"
-                    inputMode="decimal"
-                    value={form.streamingInterval}
-                    onChange={(e) => set({ streamingInterval: e.target.value })}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </aside>
+      <AdvancedOptions form={form} onFormChange={onFormChange} />
     </>
   );
 }

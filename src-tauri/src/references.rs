@@ -19,6 +19,7 @@ pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     let conn = Connection::open(path)?;
     migrate(&conn)?;
     crate::generations::migrate(&conn)?;
+    crate::projects::migrate(&conn)?;
     Ok(conn)
 }
 

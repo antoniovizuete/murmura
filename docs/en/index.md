@@ -24,6 +24,9 @@ features:
   - title: Design a voice
     details: Describe the voice you want ("deep, slow, British accent") and it creates it.
     link: /en/guide/voice-design
+  - title: Projects
+    details: Split a long text, generate the segments in a queue and regenerate only the ones that fail.
+    link: /en/guide/projects
   - title: Zero setup
     details: The app installs Python, mlx-audio and the local server on its own, without touching your system.
     link: /en/guide/getting-started

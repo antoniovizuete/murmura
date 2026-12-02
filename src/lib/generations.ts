@@ -14,9 +14,14 @@ export type Generation = {
   bytes: number;
   /** JSON of the GenerateForm used (see parseParams); null for audios made before v0.2. */
   params: string | null;
+  /** Set for project takes; null for the History. */
+  segmentId: number | null;
 };
 
-export type NewGeneration = Pick<Generation, "text" | "variant" | "voice" | "model"> & { params: string };
+export type NewGeneration = Pick<Generation, "text" | "variant" | "voice" | "model"> & {
+  params: string;
+  segmentId?: number;
+};
 
 /** IPC body for add_generation: u32 LE metadata length, metadata JSON, WAV bytes. */
 export function encodeGenerationPayload(meta: NewGeneration, wav: Uint8Array): Uint8Array {

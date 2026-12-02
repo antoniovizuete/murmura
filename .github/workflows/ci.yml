@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_call: # reused by the release workflow before building
+
+jobs:
+  test:
+    runs-on: macos-latest # Apple Silicon, same as the app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      # Typechecks and produces ../dist, which tauri::generate_context! needs to compile.
+      - run: pnpm build
+      - run: cargo test --locked
+        working-directory: src-tauri

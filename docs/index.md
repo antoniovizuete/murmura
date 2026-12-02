@@ -24,6 +24,9 @@ features:
   - title: Diseñar voz
     details: Describe la voz que quieres («grave, pausada, con acento británico») y la crea.
     link: /guide/voice-design
+  - title: Proyectos
+    details: Trocea un texto largo, genera los fragmentos en cola y regenera solo los que fallen.
+    link: /guide/projects
   - title: Sin configurar nada
     details: La app instala Python, mlx-audio y el servidor local por su cuenta, sin tocar tu sistema.
     link: /guide/getting-started
