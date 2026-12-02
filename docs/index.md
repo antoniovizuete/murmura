@@ -2,32 +2,32 @@
 layout: home
 hero:
   name: Murmura
-  text: Voces con Qwen3-TTS en tu Mac
+  text: Qwen3-TTS voices on your Mac
   image:
     src: /logo.png
     alt: Murmura
-  tagline: Clona una voz, usa una voz predefinida o diseña una nueva. Todo en local, en Apple Silicon.
+  tagline: Clone a voice, use a preset voice or design a new one. Fully local, on Apple Silicon.
   actions:
     - theme: brand
-      text: Empezar
+      text: Get started
       link: /guide/install
     - theme: alt
-      text: Descargar
+      text: Download
       link: https://github.com/antoniovizuete/murmura/releases/latest
 features:
-  - title: Clonar voz
-    details: Con 5–15 segundos de audio y su transcripción, Murmura habla con esa voz.
+  - title: Clone a voice
+    details: Give it 5–15 seconds of audio and its transcript, and Murmura speaks with that voice.
     link: /guide/clone-voice
-  - title: Voces predefinidas
-    details: 9 voces de Qwen3-TTS con control de emoción y estilo.
+  - title: Preset voices
+    details: 9 Qwen3-TTS voices with emotion and style control.
     link: /guide/preset-voices
-  - title: Diseñar voz
-    details: Describe la voz que quieres («grave, pausada, con acento británico») y la crea.
+  - title: Design a voice
+    details: Describe the voice you want ("deep, slow, British accent") and it creates it.
     link: /guide/voice-design
-  - title: Proyectos
-    details: Trocea un texto largo, genera los fragmentos en cola y regenera solo los que fallen.
+  - title: Projects
+    details: Split a long text, generate the segments in a queue and regenerate only the ones that fail.
     link: /guide/projects
-  - title: Sin configurar nada
-    details: La app instala Python, mlx-audio y el servidor local por su cuenta, sin tocar tu sistema.
+  - title: Zero setup
+    details: The app installs Python, mlx-audio and the local server on its own, without touching your system.
     link: /guide/getting-started
 ---

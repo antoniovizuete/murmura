@@ -1,20 +1,20 @@
-# Diseñar voz
+# Design a voice
 
-Usa el modelo **VoiceDesign** de Qwen3-TTS (solo existe en 1.7B): describes la voz y la crea desde cero.
+Uses the Qwen3-TTS **VoiceDesign** model (1.7B only): describe the voice and it creates it from scratch.
 
-## Cómo describirla
+## How to describe it
 
-Escribe en **Descripción de la voz** edad, género, timbre, ritmo, acento y emoción. Por ejemplo:
+In **Voice description**, write age, gender, timbre, pace, accent and emotion. For example:
 
 - `A cheerful young female voice with high pitch and energetic tone.`
-- `Hombre mayor, voz grave y rasgada, habla despacio y con calma.`
-- `Narradora de documental, voz cálida, acento británico.`
+- `Older man, deep raspy voice, speaks slowly and calmly.`
+- `Documentary narrator, warm voice, British accent.`
 
-Cuanto más concreta, más predecible. Las descripciones en inglés suelen dar mejores resultados.
+The more specific, the more predictable.
 
-## Reutilizar una voz diseñada
+## Reuse a designed voice
 
-Cada generación sale con una voz algo distinta, aunque la descripción sea la misma. Para repetir una exacta:
+Each generation produces a slightly different voice, even with the same description. To repeat one exactly:
 
-- Fija la **Seed** en [Opciones avanzadas](./advanced): misma seed, misma descripción y mismo texto = mismo audio.
-- O guarda un fragmento del resultado como voz en **Voces** y úsalo para [clonarla](./clone-voice) con otros textos.
+- Set the **Seed** in [Advanced options](./advanced): same seed, same description and same text = same audio.
+- Or save a clip of the result as a voice in **Voices** and use it to [clone it](./clone-voice) with other texts.

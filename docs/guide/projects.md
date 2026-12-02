@@ -1,43 +1,43 @@
-# Proyectos
+# Projects
 
-Para textos largos o series de audios relacionados (un audiolibro, un curso, las locuciones de un vídeo). El texto se trocea en **fragmentos**, cada uno se genera por separado y, si uno sale mal, solo regeneras ese.
+For long texts or a series of related audios (an audiobook, a course, a video's voice-over). The text is split into **segments**; each one is generated separately and, if one comes out wrong, you only regenerate that one.
 
-## Crear un proyecto
+## Create a project
 
-1. Ve a **Proyectos**, escribe un nombre y pulsa **Crear**.
-2. Elige el modo y la voz igual que en **Generar**: [clonar](./clone-voice), [predefinida](./preset-voices) o [diseñada](./voice-design). Las [opciones avanzadas](./advanced) se aplican a todos los fragmentos.
-3. Los ajustes se guardan solos.
+1. Go to **Projects**, type a name and click **Create**.
+2. Pick the mode and voice just like in **Generate**: [cloned](./clone-voice), [preset](./preset-voices) or [designed](./voice-design). The [advanced options](./advanced) apply to every segment.
+3. Settings are saved automatically.
 
 ::: tip
-Fija una **Seed** en las opciones avanzadas para que todos los fragmentos suenen igual de consistentes.
+Set a **Seed** in the advanced options so all segments sound equally consistent.
 :::
 
-## Añadir texto
+## Add text
 
-Pega el texto en **Añadir texto** y pulsa **Trocear y añadir**:
+Paste the text into **Add text** and click **Split and add**:
 
-- Cada párrafo (separado por una línea en blanco) es un fragmento.
-- Los párrafos de más de 500 caracteres se parten por frases: Qwen3-TTS pierde calidad con textos largos.
+- Each paragraph (separated by a blank line) becomes a segment.
+- Paragraphs over 500 characters are split by sentences: Qwen3-TTS loses quality on long texts.
 
-Después puedes editar cada fragmento, **partirlo en el cursor**, **unirlo con el siguiente**, moverlo o eliminarlo.
+Afterwards you can edit each segment, **split it at the cursor**, **merge it with the next one**, move or delete it.
 
-## Generar
+## Generate
 
-**Generar pendientes** procesa, uno detrás de otro, los fragmentos sin audio o **desactualizados** (editados después de generarlos). Puedes cambiar de página mientras tanto; al terminar recibes una notificación si no estás mirando.
+**Generate pending** processes, one after another, the segments without audio or **outdated** (edited after being generated). You can switch pages meanwhile; when it finishes you get a notification if you're not looking.
 
-Si un fragmento falla, se marca con **Error** y la cola sigue. Mientras un proyecto genera, el botón de **Generar** queda desactivado (y al revés): solo hay una GPU.
+If a segment fails, it's marked **Error** and the queue goes on. While a project is generating, the **Generate** button is disabled (and vice versa): there's only one GPU.
 
-## Revisar tomas
+## Review takes
 
-Cada vez que regeneras un fragmento se guarda una **toma** nueva y pasa a ser la elegida. Si la anterior era mejor, vuelve a ella con el selector de tomas.
+Every time you regenerate a segment a new **take** is saved and becomes the chosen one. If the previous one was better, switch back with the takes selector.
 
-Las tomas de los proyectos no aparecen en el **Historial**.
+Project takes don't show up in **History**.
 
-## Exportar
+## Export
 
-Pulsa **Exportar**, elige qué quieres y la carpeta:
+Click **Export**, choose what you want and the folder:
 
-- **Un WAV por fragmento**: `nombre-01.wav`, `nombre-02.wav`…
-- **Un único WAV**: `nombre.wav`, con el silencio que indiques entre fragmentos (300 ms por defecto).
+- **One WAV per segment**: `name-01.wav`, `name-02.wav`…
+- **A single WAV**: `name.wav`, with the silence you set between segments (300 ms by default).
 
-Todos los fragmentos necesitan audio antes de exportar.
+Every segment needs audio before exporting.
