@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { ask, open } from "@tauri-apps/plugin-dialog";
-import { FileAudio, FolderOpen, Mic, Pencil, Plus, Save, Scissors, Trash2 } from "lucide-react";
+import { ask, open, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { Download, FileAudio, FolderOpen, Mic, Pencil, Plus, Save, Scissors, Trash2, Upload } from "lucide-react";
 import { AudioTrimmer } from "@/components/AudioTrimmer";
 import { Section } from "@/components/Section";
 import { Badge } from "@/components/ui/badge";
@@ -12,9 +12,12 @@ import { t } from "@/lib/i18n";
 import {
   addReference,
   deleteReference,
+  exportReferences,
+  importReferences,
   referenceAudio,
   replaceReferenceAudio,
   updateReference,
+  VOICES_EXT,
   type Reference,
 } from "@/lib/references";
 import { cn } from "@/lib/utils";
@@ -32,6 +35,7 @@ export function ReferencesPanel({ references, onReferencesChange }: Props) {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Reference | null>(null);
   const [trimming, setTrimming] = useState<Reference | null>(null);
+  const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
 
   async function run(action: () => Promise<void>) {
@@ -82,9 +86,56 @@ export function ReferencesPanel({ references, onReferencesChange }: Props) {
       }
     });
 
+  async function transfer(action: () => Promise<string | null>) {
+    setNotice(null);
+    try {
+      const text = await action();
+      if (text) setNotice({ text });
+    } catch (e) {
+      setNotice({ text: e instanceof Error ? e.message : String(e), error: true });
+    }
+  }
+
+  const filters = [{ name: v.voicesFile, extensions: [VOICES_EXT] }];
+
+  const exportAll = () =>
+    transfer(async () => {
+      const path = await saveDialog({ defaultPath: `murmura-voices.${VOICES_EXT}`, filters });
+      return path ? v.exported(await exportReferences(path), path) : null;
+    });
+
+  const importFile = () =>
+    transfer(async () => {
+      const path = await open({ multiple: false, filters });
+      if (!path) return null;
+      const { imported, skipped } = await importReferences(path);
+      await onReferencesChange();
+      return v.imported(imported, skipped);
+    });
+
   return (
     <>
-      <Section title={v.library} description={v.libraryDescription}>
+      <Section
+        title={v.library}
+        description={v.libraryDescription}
+        action={
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={importFile}>
+              <Upload className="size-4" />
+              {v.import}
+            </Button>
+            <Button variant="outline" size="sm" onClick={exportAll} disabled={references.length === 0}>
+              <Download className="size-4" />
+              {v.export}
+            </Button>
+          </div>
+        }
+      >
+        {notice && (
+          <p role={notice.error ? "alert" : "status"} className={cn("text-sm", notice.error ? "text-destructive" : "text-muted-foreground")}>
+            {notice.text}
+          </p>
+        )}
         {references.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed py-10 text-center">
             <Mic className="size-6 text-muted-foreground" />

@@ -230,6 +230,12 @@ const es = {
     transcript: "Transcripción",
     saveChanges: "Guardar cambios",
     saveVoice: "Guardar voz",
+    import: "Importar",
+    export: "Exportar",
+    voicesFile: "Voces de Murmura",
+    exported: (n: number, path: string) => `${n === 1 ? "1 voz exportada" : `${n} voces exportadas`} a ${path}`,
+    imported: (n: number, skipped: number) =>
+      `${n === 1 ? "1 voz importada" : `${n} voces importadas`}${skipped ? ` (${skipped} ya estaban)` : ""}`,
   },
   trimmer: {
     hint: "Arrastra los extremos para quitar lo que sobra al principio o al final.",
@@ -504,6 +510,11 @@ const en: Strings = {
     transcript: "Transcript",
     saveChanges: "Save changes",
     saveVoice: "Save voice",
+    import: "Import",
+    export: "Export",
+    voicesFile: "Murmura voices",
+    exported: (n, path) => `${n === 1 ? "1 voice" : `${n} voices`} exported to ${path}`,
+    imported: (n, skipped) => `${n === 1 ? "1 voice" : `${n} voices`} imported${skipped ? ` (${skipped} already there)` : ""}`,
   },
   trimmer: {
     hint: "Drag the handles to cut what's left over at the start or end.",

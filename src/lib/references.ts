@@ -22,3 +22,12 @@ export const deleteReference = (id: number) => invoke<void>("delete_reference", 
 
 /** Writes the stored audio to the app cache and returns its path, for the server's `ref_audio`. */
 export const referenceAudioPath = (id: number) => invoke<string>("reference_audio_path", { id });
+
+export const VOICES_EXT = "murmura-voices";
+
+/** Writes every voice to a single file; returns how many. */
+export const exportReferences = (path: string) => invoke<number>("export_references", { path });
+
+/** Voices already present (same name and audio) are skipped. */
+export const importReferences = (path: string) =>
+  invoke<{ imported: number; skipped: number }>("import_references", { path });

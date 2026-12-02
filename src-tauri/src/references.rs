@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OpenFlags};
 use serde::Serialize;
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -152,6 +152,71 @@ pub fn export_audio(conn: &Connection, id: i64, dir: &Path) -> Result<PathBuf, S
     Ok(path)
 }
 
+#[derive(Debug, Serialize, PartialEq)]
+pub struct ImportSummary {
+    pub imported: usize,
+    pub skipped: usize,
+}
+
+type Row = (String, String, String, Vec<u8>);
+
+fn rows(conn: &Connection) -> rusqlite::Result<Vec<Row>> {
+    let mut stmt = conn.prepare("SELECT name, ref_text, format, audio FROM reference ORDER BY id")?;
+    let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+    rows.collect()
+}
+
+/// Writes every voice (audio included) to `path`, a standalone SQLite file with the same `reference` table.
+pub fn export_file(conn: &Connection, path: &Path) -> Result<usize, String> {
+    let voices = rows(conn).map_err(|e| e.to_string())?;
+    if path.exists() {
+        fs::remove_file(path).map_err(|e| format!("No se pudo sobrescribir {}: {e}", path.display()))?;
+    }
+    let mut out = Connection::open(path).map_err(|e| e.to_string())?;
+    migrate(&out).map_err(|e| e.to_string())?;
+    let tx = out.transaction().map_err(|e| e.to_string())?;
+    for (name, ref_text, format, audio) in &voices {
+        tx.execute(
+            "INSERT INTO reference (name, ref_text, format, audio) VALUES (?1, ?2, ?3, ?4)",
+            params![name, ref_text, format, audio],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(voices.len())
+}
+
+/// Adds the voices in an exported file; a voice with the same name and audio is skipped, so re-importing is harmless.
+pub fn import_file(conn: &Connection, path: &Path) -> Result<ImportSummary, String> {
+    let src = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .and_then(|c| rows(&c))
+        .map_err(|_| format!("{} no es un fichero de voces de Murmura", path.display()))?;
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    let mut summary = ImportSummary { imported: 0, skipped: 0 };
+    for (name, ref_text, format, audio) in src {
+        let (name, ref_text) = validate(&name, &ref_text)?;
+        let exists: bool = tx
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM reference WHERE name = ?1 AND audio = ?2)",
+                params![name, audio],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        if exists {
+            summary.skipped += 1;
+            continue;
+        }
+        tx.execute(
+            "INSERT INTO reference (name, ref_text, format, audio) VALUES (?1, ?2, ?3, ?4)",
+            params![name, ref_text, format, audio],
+        )
+        .map_err(|e| format!("Voz «{name}» no válida: {e}"))?;
+        summary.imported += 1;
+    }
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(summary)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -233,6 +298,43 @@ mod tests {
         fs::write(&flac, b"x").unwrap();
         assert!(add(&conn, "Ana", "Hola", &flac).is_err());
         assert!(add(&conn, "  ", "Hola", &dir.join("voz.mp3")).is_err());
+        assert!(list(&conn).unwrap().is_empty());
+    }
+
+    #[test]
+    fn export_import_roundtrip_skips_duplicates() {
+        let dir = tmp_dir("pack");
+        let (a, b) = (db(), db());
+        let (wav, mp3) = (dir.join("a.wav"), dir.join("b.mp3"));
+        fs::write(&wav, b"RIFF-a").unwrap();
+        fs::write(&mp3, b"ID3-b").unwrap();
+        add(&a, "Ana", "Hola", &wav).unwrap();
+        add(&a, "Bea", "Adiós", &mp3).unwrap();
+        add(&b, "Ana", "Otra", &mp3).unwrap(); // same name, different audio: not a duplicate
+
+        let pack = dir.join("voces.murmura-voices");
+        fs::write(&pack, b"stale").unwrap();
+        assert_eq!(export_file(&a, &pack).unwrap(), 2);
+
+        assert_eq!(import_file(&b, &pack).unwrap(), ImportSummary { imported: 2, skipped: 0 });
+        assert_eq!(import_file(&b, &pack).unwrap(), ImportSummary { imported: 0, skipped: 2 });
+        let names: Vec<_> = list(&b).unwrap().into_iter().map(|r| (r.name, r.format)).collect();
+        assert_eq!(names.len(), 3);
+        assert!(names.contains(&("Bea".into(), "mp3".into())));
+        let bea = list(&b).unwrap().into_iter().find(|r| r.name == "Bea").unwrap();
+        assert_eq!(audio(&b, bea.id).unwrap(), b"ID3-b");
+    }
+
+    #[test]
+    fn import_rejects_foreign_files() {
+        let dir = tmp_dir("foreign");
+        let conn = db();
+        let junk = dir.join("junk.murmura-voices");
+        fs::write(&junk, b"not a database at all, just text....").unwrap();
+        assert!(import_file(&conn, &junk).is_err());
+        let empty_db = dir.join("other.db");
+        Connection::open(&empty_db).unwrap().execute_batch("CREATE TABLE x (y)").unwrap();
+        assert!(import_file(&conn, &empty_db).is_err());
         assert!(list(&conn).unwrap().is_empty());
     }
 }
