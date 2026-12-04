@@ -32,4 +32,4 @@ Cada audio generado se guarda en **Historial** con su texto y todas sus opciones
 
 ## Ajustes
 
-En **Ajustes** eliges el idioma de la interfaz (por defecto, el del sistema), el modelo de cada modo (0.6B es más rápido; 1.7B suena mejor) y la URL del servidor. La app solo gestiona servidores en `localhost`; si apuntas a otro, tendrás que arrancarlo tú.
+En **Ajustes** eliges el idioma de la interfaz y el tema (claro, oscuro o, por defecto, el del sistema), el modelo de cada modo (0.6B es más rápido; 1.7B suena mejor) y la URL del servidor. La app solo gestiona servidores en `localhost`; si apuntas a otro, tendrás que arrancarlo tú.

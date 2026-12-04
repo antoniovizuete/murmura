@@ -1,3 +1,4 @@
+import type { ThemePref } from "./theme";
 import type { Variant } from "./qwen";
 
 export type Locale = "es" | "en";
@@ -323,6 +324,9 @@ const es = {
     languageDescription: "Idioma de la interfaz.",
     languageAuto: "Automático (sistema)",
     localeNames: { es: "Español", en: "English" } satisfies Record<Locale, string>,
+    theme: "Tema",
+    themeDescription: "Claro, oscuro o el mismo que macOS.",
+    themeNames: { system: "Automático (sistema)", light: "Claro", dark: "Oscuro" } satisfies Record<ThemePref, string>,
     server: "Servidor",
     serverDescription: "Dirección de mlx-audio. La app solo gestiona servidores en localhost.",
     models: "Modelos",
@@ -633,6 +637,9 @@ const en: Strings = {
     languageDescription: "Interface language.",
     languageAuto: "Automatic (system)",
     localeNames: { es: "Español", en: "English" },
+    theme: "Theme",
+    themeDescription: "Light, dark or the same as macOS.",
+    themeNames: { system: "Automatic (system)", light: "Light", dark: "Dark" },
     server: "Server",
     serverDescription: "mlx-audio address. The app only manages servers on localhost.",
     models: "Models",

@@ -258,8 +258,9 @@ export function GeneratePanel({
           </div>
         </div>
 
-        <footer className="shrink-0 border-t bg-background">
-          <div className="mx-auto flex max-w-3xl items-center gap-4 px-8 py-3">
+        {/* Raised action bar: generating is the main thing on this page. */}
+        <footer className="shrink-0 border-t bg-muted/50 shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.25)]">
+          <div className="mx-auto flex max-w-3xl items-center gap-4 px-8 py-4">
             <div className="grid min-w-0 flex-1 gap-1">
               {!busy && shownText && (
                 <p className="line-clamp-2 text-sm" title={shownText}>
@@ -322,7 +323,7 @@ export function GeneratePanel({
               )}
             </div>
             {busy ? (
-              <Button variant="outline" onClick={stop}>
+              <Button variant="outline" size="lg" onClick={stop}>
                 <Square className="size-4" />
                 {s.common.stop}
               </Button>
@@ -339,14 +340,15 @@ export function GeneratePanel({
             )}
             {!busy && (
               <div className="flex">
-                <Button className="rounded-r-none" onClick={() => generate()} disabled={blocked}>
-                  <Sparkles className="size-4" />
+                <Button size="lg" className="rounded-r-none px-6 text-base" onClick={() => generate()} disabled={blocked}>
+                  <Sparkles className="size-5" />
                   {g.generate}
                 </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
-                      className="rounded-l-none border-l border-primary-foreground/20 px-2"
+                      size="lg"
+                      className="rounded-l-none border-l border-primary-foreground/20 px-2.5"
                       disabled={blocked}
                       aria-label={g.moreWays}
                     >

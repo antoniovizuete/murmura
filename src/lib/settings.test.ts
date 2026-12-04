@@ -12,6 +12,7 @@ describe("settings", () => {
     const s = memory();
     const settings: Settings = {
       language: "en",
+      theme: "dark",
       serverUrl: "http://studio:9000",
       models: { base: MODELS.base[1], custom_voice: MODELS.custom_voice[1], voice_design: MODELS.voice_design[0] },
     };
@@ -27,6 +28,10 @@ describe("settings", () => {
   it("replaces unknown models with the variant default", () => {
     const loaded = loadSettings(memory(JSON.stringify({ models: { custom_voice: "mlx-community/gone" } })));
     expect(loaded.models.custom_voice).toBe(DEFAULT_SETTINGS.models.custom_voice);
+  });
+
+  it("replaces an unknown theme with system", () => {
+    expect(loadSettings(memory(JSON.stringify({ theme: "sepia" }))).theme).toBe("system");
   });
 
   it("replaces an unknown language with auto", () => {

@@ -36,4 +36,4 @@ Every generated audio is saved in **History** with its text and all its options 
 
 ## Settings
 
-In **Settings** you choose the interface language (the system one by default), the model for each mode (0.6B is faster; 1.7B sounds better) and the server URL. The app only manages servers on `localhost`; if you point it elsewhere, you start that server yourself.
+In **Settings** you choose the interface language and the theme (light, dark or the system one, by default), the model for each mode (0.6B is faster; 1.7B sounds better) and the server URL. The app only manages servers on `localhost`; if you point it elsewhere, you start that server yourself.

@@ -8,6 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { LOCALES, t, type LanguagePref } from "@/lib/i18n";
 import { MODELS, VARIANTS } from "@/lib/qwen";
 import type { Settings } from "@/lib/settings";
+import { THEMES, type ThemePref } from "@/lib/theme";
+import { SimpleSelect } from "@/components/formFields";
 
 type Props = { settings: Settings; onSettingsChange: (s: Settings) => void; updater: Updater; busy: boolean };
 
@@ -36,6 +38,14 @@ export function SettingsPanel({ settings, onSettingsChange, updater, busy }: Pro
             ))}
           </SelectContent>
         </Select>
+      </Section>
+
+      <Section title={s.settings.theme} description={s.settings.themeDescription}>
+        <SimpleSelect
+          value={settings.theme}
+          onChange={(theme) => onSettingsChange({ ...settings, theme: theme as ThemePref })}
+          options={THEMES.map((th) => [th, s.settings.themeNames[th]] as const)}
+        />
       </Section>
 
       <Section title={s.settings.server} description={s.settings.serverDescription}>

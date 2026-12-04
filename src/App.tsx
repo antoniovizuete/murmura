@@ -16,6 +16,7 @@ import { resolveLocale, setLocale, t } from "@/lib/i18n";
 import { MODELS } from "@/lib/qwen";
 import { listReferences, type Reference } from "@/lib/references";
 import { loadSettings, saveSettings, type Settings } from "@/lib/settings";
+import { setTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import logo from "@/assets/logo.png";
 
@@ -68,6 +69,7 @@ export default function App() {
 
   function updateSettings(next: Settings) {
     setLocale(resolveLocale(next.language));
+    setTheme(next.theme);
     setSettings(next);
     saveSettings(next);
   }
