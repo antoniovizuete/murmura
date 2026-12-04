@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Dices, PanelRightClose, PanelRightOpen, Star } from "lucide-react";
+import { Dices, Star } from "lucide-react";
+import { Drawer } from "@/components/Drawer";
 import { Help } from "@/components/formFields";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,40 +16,20 @@ type Props = {
   onFormChange: (update: (f: GenerateForm) => GenerateForm) => void;
   /** Projects generate in a queue, where live streaming makes no sense. */
   streaming?: boolean;
+  onClose: () => void;
 };
 
-/** Collapsible right-hand panel with transcript, sampling and streaming options. */
-export function AdvancedOptions({ form, onFormChange, streaming = true }: Props) {
+/** Drawer with transcript, sampling and streaming options; opened from the Voice card. */
+export function AdvancedOptions({ form, onFormChange, streaming = true, onClose }: Props) {
   const s = t();
   const g = s.generate;
   const { variant, sampling } = form;
   const set = (patch: Partial<GenerateForm>) => onFormChange((f) => ({ ...f, ...patch }));
-  const [advancedOpen, setAdvancedOpen] = useState(true);
   const favorites = favoritesOf(useFavorites().favorites, voiceKey(form));
   const setSeed = (seed: string) => onFormChange((s) => ({ ...s, sampling: { ...s.sampling, seed } }));
 
   return (
-    <aside
-      aria-label={g.advanced}
-      className={cn("flex shrink-0 flex-col border-l bg-muted/30", advancedOpen ? "w-80" : "w-12")}
-    >
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b px-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-8"
-          aria-expanded={advancedOpen}
-          aria-label={advancedOpen ? g.collapseAdvanced : g.showAdvanced}
-          title={advancedOpen ? g.collapseAdvanced : g.advanced}
-          onClick={() => setAdvancedOpen((o) => !o)}
-        >
-          {advancedOpen ? <PanelRightClose className="size-4" /> : <PanelRightOpen className="size-4" />}
-        </Button>
-        {advancedOpen && <span className="text-sm font-medium">{g.advanced}</span>}
-      </div>
-
-      {advancedOpen && (
-        <div className="grid flex-1 content-start gap-5 overflow-y-auto p-4 select-text">
+    <Drawer title={g.advanced} onClose={onClose}>
           {variant === "base" && (
             <div className="flex items-start gap-2">
               <Checkbox
@@ -141,8 +121,6 @@ export function AdvancedOptions({ form, onFormChange, streaming = true }: Props)
               </div>
             )}
           </div>
-        </div>
-      )}
-    </aside>
+    </Drawer>
   );
 }

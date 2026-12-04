@@ -6,7 +6,7 @@ The interface follows your system language (English or Spanish). You can change 
 
 ## 1. Install the environment
 
-On first launch, go to **Environment** and click **Install**. Murmura installs, inside its data folder and without touching the system Python:
+On first launch, go to **Settings → Engine** and click **Install**. Murmura installs, inside its data folder and without touching the system Python:
 
 1. [uv](https://docs.astral.sh/uv/) (only if you don't have it already),
 2. Python 3.12,
@@ -14,7 +14,7 @@ On first launch, go to **Environment** and click **Install**. Murmura installs, 
 
 When it finishes it starts the mlx-audio server. The dot in the bottom-left corner turns green: **Server running**.
 
-From then on, the app starts the server when it opens and stops it when it quits. To update mlx-audio, go back to **Environment → Update mlx-audio**.
+From then on, the app starts the server when it opens and stops it when it quits. To update mlx-audio, go back to **Settings → Engine → Update mlx-audio**.
 
 ## 2. Generate your first audio
 
@@ -36,4 +36,4 @@ Every generated audio is saved in **History** with its text and all its options 
 
 ## Settings
 
-In **Settings** you choose the interface language (the system one by default), the model for each mode (0.6B is faster; 1.7B sounds better) and the server URL. The app only manages servers on `localhost`; if you point it elsewhere, you start that server yourself.
+**Settings** has two tabs. **Engine**: the server (URL, start/stop/restart and its log), the model for each mode (0.6B is faster; 1.7B sounds better) and the mlx-audio installation. **App**: the installed version and updates, the interface language and the theme. The app only manages servers on `localhost`; if you point it elsewhere, you start that server yourself.

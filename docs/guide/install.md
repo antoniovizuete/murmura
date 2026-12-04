@@ -26,7 +26,7 @@ You only need to do this once.
 
 ## Updates
 
-Since version 0.6, Murmura looks for new versions at launch. If there is one, a notice shows at the top: **Update and restart** downloads it, checks its signature and restarts the app. You can also check by hand in **Settings → Updates**.
+Since version 0.6, Murmura looks for new versions at launch. If there is one, a notice shows at the top: **Update and restart** downloads it, checks its signature and restarts the app. You can also check by hand in **Settings → App**.
 
 If you have 0.5 or earlier, download the new version by hand once.
 

@@ -218,6 +218,7 @@ function ProjectDetail({
   const p = s.projects;
   const [name, setName] = useState(project.name);
   const [form, setForm] = useState<GenerateForm>(() => projectSettings(project));
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [segments, setSegments] = useState<Segment[]>([]);
   const [takes, setTakes] = useState<Generation[]>([]);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
@@ -406,13 +407,20 @@ function ProjectDetail({
               <div className="flex items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
                 <AlertTriangle className="size-4 shrink-0 text-amber-600" />
                 <span className="flex-1">{s.generate.serverDown}</span>
-                <Button variant="outline" size="sm" onClick={() => onNavigate("runtime")}>
+                <Button variant="outline" size="sm" onClick={() => onNavigate("settings")}>
                   {s.generate.goToRuntime}
                 </Button>
               </div>
             )}
 
-            <VoiceFields form={form} onFormChange={setForm} references={references} model={model} onNavigate={onNavigate} />
+            <VoiceFields
+              form={form}
+              onFormChange={setForm}
+              references={references}
+              model={model}
+              onNavigate={onNavigate}
+              onOpenAdvanced={() => setAdvancedOpen((o) => !o)}
+            />
             <Field label={p.language}>
               <SimpleSelect value={form.language} onChange={(language) => setForm((f) => ({ ...f, language }))} options={languagesFor(form.variant)} />
             </Field>
@@ -569,7 +577,9 @@ function ProjectDetail({
         </div>
       </div>
 
-      <AdvancedOptions form={form} onFormChange={setForm} streaming={false} />
+      {advancedOpen && (
+        <AdvancedOptions form={form} onFormChange={setForm} streaming={false} onClose={() => setAdvancedOpen(false)} />
+      )}
     </>
   );
 }

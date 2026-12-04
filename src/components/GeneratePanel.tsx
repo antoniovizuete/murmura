@@ -87,6 +87,7 @@ export function GeneratePanel({
   const [result, setResult] = useState<Result | null>(null);
   const [choices, setChoices] = useState<Choice[] | null>(null);
   const [saveStatus, setSaveStatus] = useState("");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const playerRef = useRef<ReturnType<typeof createPcmPlayer> | null>(null);
   const seqRef = useRef(0);
@@ -220,7 +221,7 @@ export function GeneratePanel({
               <div className="flex items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
                 <AlertTriangle className="size-4 shrink-0 text-amber-600" />
                 <span className="flex-1">{g.serverDown}</span>
-                <Button variant="outline" size="sm" onClick={() => onNavigate("runtime")}>
+                <Button variant="outline" size="sm" onClick={() => onNavigate("settings")}>
                   {g.goToRuntime}
                 </Button>
               </div>
@@ -232,6 +233,7 @@ export function GeneratePanel({
               references={references}
               model={model}
               onNavigate={onNavigate}
+              onOpenAdvanced={() => setAdvancedOpen((o) => !o)}
             />
 
             <Section
@@ -256,8 +258,9 @@ export function GeneratePanel({
           </div>
         </div>
 
-        <footer className="shrink-0 border-t bg-background">
-          <div className="mx-auto flex max-w-3xl items-center gap-4 px-8 py-3">
+        {/* Raised action bar: generating is the main thing on this page. */}
+        <footer className="shrink-0 border-t bg-muted/50 shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.25)]">
+          <div className="mx-auto flex min-h-18 max-w-3xl items-center gap-4 px-8 py-3">
             <div className="grid min-w-0 flex-1 gap-1">
               {!busy && shownText && (
                 <p className="line-clamp-2 text-sm" title={shownText}>
@@ -320,7 +323,7 @@ export function GeneratePanel({
               )}
             </div>
             {busy ? (
-              <Button variant="outline" onClick={stop}>
+              <Button variant="outline" size="lg" onClick={stop}>
                 <Square className="size-4" />
                 {s.common.stop}
               </Button>
@@ -337,14 +340,15 @@ export function GeneratePanel({
             )}
             {!busy && (
               <div className="flex">
-                <Button className="rounded-r-none" onClick={() => generate()} disabled={blocked}>
-                  <Sparkles className="size-4" />
+                <Button size="lg" className="rounded-r-none px-6 text-base" onClick={() => generate()} disabled={blocked}>
+                  <Sparkles className="size-5" />
                   {g.generate}
                 </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
-                      className="rounded-l-none border-l border-primary-foreground/20 px-2"
+                      size="lg"
+                      className="rounded-l-none border-l border-primary-foreground/20 px-2.5"
                       disabled={blocked}
                       aria-label={g.moreWays}
                     >
@@ -364,7 +368,7 @@ export function GeneratePanel({
         </footer>
       </div>
 
-      <AdvancedOptions form={form} onFormChange={onFormChange} />
+      {advancedOpen && <AdvancedOptions form={form} onFormChange={onFormChange} onClose={() => setAdvancedOpen(false)} />}
     </>
   );
 }

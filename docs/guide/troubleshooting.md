@@ -6,7 +6,7 @@ See [First launch](./install#first-launch-macos-warning).
 
 ## "The server is not responding"
 
-1. Go to **Environment** and check every component is green. If one is missing, click **Install**.
+1. Go to **Settings → Engine** and check every component is green. If one is missing, click **Install**.
 2. Click **Start** and check the server logs below.
 3. Check in **Settings** that the URL is `http://localhost:8000` (or another free port on `localhost`).
 

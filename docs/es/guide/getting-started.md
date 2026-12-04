@@ -2,7 +2,7 @@
 
 ## 1. Instalar el entorno
 
-La primera vez, ve a **Entorno** y pulsa **Instalar**. Murmura instala, dentro de su carpeta de datos y sin tocar el Python del sistema:
+La primera vez, ve a **Ajustes → Motor** y pulsa **Instalar**. Murmura instala, dentro de su carpeta de datos y sin tocar el Python del sistema:
 
 1. [uv](https://docs.astral.sh/uv/) (solo si no lo tienes ya),
 2. Python 3.12,
@@ -10,7 +10,7 @@ La primera vez, ve a **Entorno** y pulsa **Instalar**. Murmura instala, dentro d
 
 Al terminar arranca el servidor de mlx-audio. El punto de la esquina inferior izquierda se pone verde: **Servidor activo**.
 
-A partir de ahí, la app arranca el servidor al abrirse y lo para al cerrarse. Para actualizar mlx-audio, vuelve a **Entorno → Actualizar mlx-audio**.
+A partir de ahí, la app arranca el servidor al abrirse y lo para al cerrarse. Para actualizar mlx-audio, vuelve a **Ajustes → Motor → Actualizar mlx-audio**.
 
 ## 2. Generar el primer audio
 
@@ -32,4 +32,4 @@ Cada audio generado se guarda en **Historial** con su texto y todas sus opciones
 
 ## Ajustes
 
-En **Ajustes** eliges el idioma de la interfaz (por defecto, el del sistema), el modelo de cada modo (0.6B es más rápido; 1.7B suena mejor) y la URL del servidor. La app solo gestiona servidores en `localhost`; si apuntas a otro, tendrás que arrancarlo tú.
+**Ajustes** tiene dos pestañas. **Motor**: el servidor (URL, arrancar/parar/reiniciar y su log), el modelo de cada modo (0.6B es más rápido; 1.7B suena mejor) y la instalación de mlx-audio. **App**: la versión instalada y las actualizaciones, el idioma de la interfaz y el tema. La app solo gestiona servidores en `localhost`; si apuntas a otro, tendrás que arrancarlo tú.

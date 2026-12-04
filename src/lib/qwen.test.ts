@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSpeechRequest, languagesFor, modelLabel, MODELS, parseSampling, type SpeechForm } from "./qwen";
+import { buildSpeechRequest, languagesFor, MODELS, parseSampling, type SpeechForm } from "./qwen";
 
 const base: SpeechForm = {
   variant: "base",
@@ -89,9 +89,3 @@ describe("languagesFor", () => {
   });
 });
 
-describe("modelLabel", () => {
-  it("shortens known ids and passes others through", () => {
-    expect(modelLabel(MODELS.custom_voice[1])).toBe("1.7B · bf16");
-    expect(modelLabel("some/other-model")).toBe("some/other-model");
-  });
-});

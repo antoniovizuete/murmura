@@ -1,16 +1,16 @@
-import { ChevronRight } from "lucide-react";
+import { Box, ChevronRight, SlidersHorizontal } from "lucide-react";
 import type { Page } from "@/App";
 import { FavoriteSeedPicker } from "@/components/FavoriteSeedPicker";
 import { Field, SimpleSelect } from "@/components/formFields";
 import { Section } from "@/components/Section";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useFavorites, seedForVoice } from "@/lib/favorites";
 import type { GenerateForm } from "@/lib/generateForm";
 import { t } from "@/lib/i18n";
-import { languagesFor, modelLabel, SPEAKERS, VARIANTS, type Variant } from "@/lib/qwen";
+import { languagesFor, SPEAKERS, VARIANTS, type Variant } from "@/lib/qwen";
 import type { Reference } from "@/lib/references";
 
 type Props = {
@@ -19,10 +19,12 @@ type Props = {
   references: Reference[];
   model: string;
   onNavigate: (p: Page) => void;
+  /** Opens the advanced options drawer. */
+  onOpenAdvanced: () => void;
 };
 
 /** Mode tabs plus the voice for that mode (reference, preset speaker + style, or design description). */
-export function VoiceFields({ form, onFormChange, references, model, onNavigate }: Props) {
+export function VoiceFields({ form, onFormChange, references, model, onNavigate, onOpenAdvanced }: Props) {
   const s = t();
   const g = s.generate;
   const { variant } = form;
@@ -43,7 +45,12 @@ export function VoiceFields({ form, onFormChange, references, model, onNavigate 
     <Section
       title={g.voice}
       description={s.variants[variant].description}
-      action={<Badge variant="outline">{modelLabel(model)}</Badge>}
+      action={
+        <Button variant="outline" size="sm" onClick={onOpenAdvanced}>
+          <SlidersHorizontal className="size-4" />
+          {g.advanced}
+        </Button>
+      }
     >
       <Tabs value={variant} onValueChange={(v) => changeVariant(v as Variant)}>
         <TabsList className="w-full">
@@ -54,6 +61,16 @@ export function VoiceFields({ form, onFormChange, references, model, onNavigate 
           ))}
         </TabsList>
       </Tabs>
+      {/* Full model id under the mode tabs; it's too long for the header. */}
+      <button
+        type="button"
+        onClick={() => onNavigate("settings")}
+        title={g.changeModel}
+        className="-mt-2 flex min-w-0 items-center gap-1.5 justify-self-start text-xs text-muted-foreground hover:text-foreground"
+      >
+        <Box className="size-3.5 shrink-0" />
+        <span className="truncate font-mono">{model}</span>
+      </button>
 
       {variant === "base" &&
         (references.length === 0 ? (
