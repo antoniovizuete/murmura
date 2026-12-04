@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LOCALES, t, type LanguagePref } from "@/lib/i18n";
-import { modelLabel, MODELS, VARIANTS } from "@/lib/qwen";
+import { MODELS, VARIANTS } from "@/lib/qwen";
 import type { Settings } from "@/lib/settings";
 
 type Props = { settings: Settings; onSettingsChange: (s: Settings) => void; updater: Updater; busy: boolean };
@@ -64,7 +64,7 @@ export function SettingsPanel({ settings, onSettingsChange, updater, busy }: Pro
               <SelectContent>
                 {MODELS[v].map((m) => (
                   <SelectItem key={m} value={m}>
-                    {modelLabel(m)}
+                    {m}
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -1,6 +1,6 @@
 # Opciones avanzadas
 
-Se abren en el panel derecho de **Generar** (**Mostrar opciones avanzadas**). Cada una tiene una ayuda (?) en la app. Los valores por defecto son los de Qwen3-TTS.
+El botón **Opciones avanzadas** de la tarjeta **Voz** (en Generar y en Proyectos) las abre en un panel lateral. Cada una tiene una ayuda (?) en la app. Los valores por defecto son los de Qwen3-TTS.
 
 | Opción | Por defecto | Qué hace |
 | --- | --- | --- |

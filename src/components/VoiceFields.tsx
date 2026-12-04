@@ -1,9 +1,10 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, SlidersHorizontal } from "lucide-react";
 import type { Page } from "@/App";
 import { FavoriteSeedPicker } from "@/components/FavoriteSeedPicker";
 import { Field, SimpleSelect } from "@/components/formFields";
 import { Section } from "@/components/Section";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,10 +20,12 @@ type Props = {
   references: Reference[];
   model: string;
   onNavigate: (p: Page) => void;
+  /** Opens the advanced options drawer. */
+  onOpenAdvanced: () => void;
 };
 
 /** Mode tabs plus the voice for that mode (reference, preset speaker + style, or design description). */
-export function VoiceFields({ form, onFormChange, references, model, onNavigate }: Props) {
+export function VoiceFields({ form, onFormChange, references, model, onNavigate, onOpenAdvanced }: Props) {
   const s = t();
   const g = s.generate;
   const { variant } = form;
@@ -43,7 +46,15 @@ export function VoiceFields({ form, onFormChange, references, model, onNavigate 
     <Section
       title={g.voice}
       description={s.variants[variant].description}
-      action={<Badge variant="outline">{modelLabel(model)}</Badge>}
+      action={
+        <div className="flex items-center gap-2">
+          <Badge variant="outline">{modelLabel(model)}</Badge>
+          <Button variant="outline" size="sm" onClick={onOpenAdvanced}>
+            <SlidersHorizontal className="size-4" />
+            {g.advanced}
+          </Button>
+        </div>
+      }
     >
       <Tabs value={variant} onValueChange={(v) => changeVariant(v as Variant)}>
         <TabsList className="w-full">

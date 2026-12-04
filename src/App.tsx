@@ -94,10 +94,7 @@ export default function App() {
         <div data-tauri-drag-region className="h-12 shrink-0" />
         <div className="flex items-center gap-2 px-4 pb-4">
           <img src={logo} alt="" className="size-8" />
-          <div className="leading-tight">
-            <p className="text-sm font-semibold">Murmura</p>
-            <p className="text-xs text-muted-foreground">Qwen3-TTS · MLX</p>
-          </div>
+          <p className="text-sm font-semibold">Murmura</p>
         </div>
 
         <nav className="grid gap-0.5 px-2">

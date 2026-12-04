@@ -1,6 +1,6 @@
 # Advanced options
 
-They open in the right-hand panel of **Generate** (**Show advanced options**). Each has a help tooltip (?) in the app. Defaults are the Qwen3-TTS ones.
+The **Advanced options** button in the **Voice** card (in Generate and in Projects) opens them in a side panel. Each has a help tooltip (?) in the app. Defaults are the Qwen3-TTS ones.
 
 | Option | Default | What it does |
 | --- | --- | --- |

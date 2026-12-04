@@ -87,6 +87,7 @@ export function GeneratePanel({
   const [result, setResult] = useState<Result | null>(null);
   const [choices, setChoices] = useState<Choice[] | null>(null);
   const [saveStatus, setSaveStatus] = useState("");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const playerRef = useRef<ReturnType<typeof createPcmPlayer> | null>(null);
   const seqRef = useRef(0);
@@ -232,6 +233,7 @@ export function GeneratePanel({
               references={references}
               model={model}
               onNavigate={onNavigate}
+              onOpenAdvanced={() => setAdvancedOpen((o) => !o)}
             />
 
             <Section
@@ -364,7 +366,7 @@ export function GeneratePanel({
         </footer>
       </div>
 
-      <AdvancedOptions form={form} onFormChange={onFormChange} />
+      {advancedOpen && <AdvancedOptions form={form} onFormChange={onFormChange} onClose={() => setAdvancedOpen(false)} />}
     </>
   );
 }
