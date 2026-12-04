@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use rusqlite::{params, Connection, OpenFlags};
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde::Serialize;
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -20,6 +20,7 @@ pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     migrate(&conn)?;
     crate::generations::migrate(&conn)?;
     crate::projects::migrate(&conn)?;
+    crate::favorites::migrate(&conn)?;
     Ok(conn)
 }
 
@@ -137,8 +138,11 @@ pub fn list(conn: &Connection) -> Result<Vec<Reference>, String> {
 }
 
 pub fn delete(conn: &Connection, id: i64) -> Result<(), String> {
-    conn.execute("DELETE FROM reference WHERE id = ?1", [id]).map_err(|e| e.to_string())?;
-    Ok(())
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    tx.execute("DELETE FROM reference WHERE id = ?1", [id]).map_err(|e| e.to_string())?;
+    tx.execute("DELETE FROM favorite_seed WHERE voice = ?1", [crate::favorites::ref_voice(id)])
+        .map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())
 }
 
 /// The TTS server reads `ref_audio` from disk, so the BLOB is written to `dir` and its path returned.
@@ -158,27 +162,49 @@ pub struct ImportSummary {
     pub skipped: usize,
 }
 
-type Row = (String, String, String, Vec<u8>);
+type Row = (i64, String, String, String, Vec<u8>);
+/// (reference id, seed, label, is_default)
+type Favorite = (i64, String, String, bool);
 
 fn rows(conn: &Connection) -> rusqlite::Result<Vec<Row>> {
-    let mut stmt = conn.prepare("SELECT name, ref_text, format, audio FROM reference ORDER BY id")?;
+    let mut stmt = conn.prepare("SELECT id, name, ref_text, format, audio FROM reference ORDER BY id")?;
+    let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?;
+    rows.collect()
+}
+
+/// Favourite seeds of cloned voices; preset speakers' ones stay on this Mac.
+fn favorites(conn: &Connection) -> rusqlite::Result<Vec<Favorite>> {
+    let mut stmt = conn.prepare(
+        "SELECT CAST(substr(voice, 5) AS INTEGER), seed, label, is_default FROM favorite_seed
+         WHERE voice LIKE 'ref:%' ORDER BY id",
+    )?;
     let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
     rows.collect()
 }
 
-/// Writes every voice (audio included) to `path`, a standalone SQLite file with the same `reference` table.
+/// Writes every voice (audio and favourite seeds included) to `path`, a standalone SQLite file
+/// with the same `reference` and `favorite_seed` tables (samples aren't exported).
 pub fn export_file(conn: &Connection, path: &Path) -> Result<usize, String> {
     let voices = rows(conn).map_err(|e| e.to_string())?;
+    let favs = favorites(conn).map_err(|e| e.to_string())?;
     if path.exists() {
         fs::remove_file(path).map_err(|e| format!("No se pudo sobrescribir {}: {e}", path.display()))?;
     }
     let mut out = Connection::open(path).map_err(|e| e.to_string())?;
     migrate(&out).map_err(|e| e.to_string())?;
+    crate::favorites::migrate(&out).map_err(|e| e.to_string())?;
     let tx = out.transaction().map_err(|e| e.to_string())?;
-    for (name, ref_text, format, audio) in &voices {
+    for (id, name, ref_text, format, audio) in &voices {
         tx.execute(
-            "INSERT INTO reference (name, ref_text, format, audio) VALUES (?1, ?2, ?3, ?4)",
-            params![name, ref_text, format, audio],
+            "INSERT INTO reference (id, name, ref_text, format, audio) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![id, name, ref_text, format, audio],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    for (ref_id, seed, label, is_default) in &favs {
+        tx.execute(
+            "INSERT INTO favorite_seed (voice, seed, label, is_default) VALUES (?1, ?2, ?3, ?4)",
+            params![crate::favorites::ref_voice(*ref_id), seed, label, is_default],
         )
         .map_err(|e| e.to_string())?;
     }
@@ -189,29 +215,45 @@ pub fn export_file(conn: &Connection, path: &Path) -> Result<usize, String> {
 /// Adds the voices in an exported file; a voice with the same name and audio is skipped, so re-importing is harmless.
 pub fn import_file(conn: &Connection, path: &Path) -> Result<ImportSummary, String> {
     let src = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .and_then(|c| rows(&c))
-        .map_err(|_| format!("{} no es un fichero de voces de Murmura", path.display()))?;
+        .map_err(|e| e.to_string())?;
+    let voices = rows(&src).map_err(|_| format!("{} no es un fichero de voces de Murmura", path.display()))?;
+    let favs = favorites(&src).unwrap_or_default(); // files without the table have no favourites
     let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
     let mut summary = ImportSummary { imported: 0, skipped: 0 };
-    for (name, ref_text, format, audio) in src {
+    let mut local_ids = std::collections::HashMap::new();
+    for (src_id, name, ref_text, format, audio) in voices {
         let (name, ref_text) = validate(&name, &ref_text)?;
-        let exists: bool = tx
-            .query_row(
-                "SELECT EXISTS (SELECT 1 FROM reference WHERE name = ?1 AND audio = ?2)",
-                params![name, audio],
-                |r| r.get(0),
-            )
+        let existing: Option<i64> = tx
+            .query_row("SELECT id FROM reference WHERE name = ?1 AND audio = ?2", params![name, audio], |r| r.get(0))
+            .optional()
             .map_err(|e| e.to_string())?;
-        if exists {
-            summary.skipped += 1;
-            continue;
-        }
+        let id = match existing {
+            Some(id) => {
+                summary.skipped += 1;
+                id
+            }
+            None => {
+                tx.execute(
+                    "INSERT INTO reference (name, ref_text, format, audio) VALUES (?1, ?2, ?3, ?4)",
+                    params![name, ref_text, format, audio],
+                )
+                .map_err(|e| format!("Voz «{name}» no válida: {e}"))?;
+                summary.imported += 1;
+                tx.last_insert_rowid()
+            }
+        };
+        local_ids.insert(src_id, id);
+    }
+    for (src_id, seed, label, is_default) in favs {
+        let Some(id) = local_ids.get(&src_id) else { continue };
+        let voice = crate::favorites::ref_voice(*id);
+        // Existing favourites and defaults on this Mac win.
         tx.execute(
-            "INSERT INTO reference (name, ref_text, format, audio) VALUES (?1, ?2, ?3, ?4)",
-            params![name, ref_text, format, audio],
+            "INSERT OR IGNORE INTO favorite_seed (voice, seed, label, is_default)
+             VALUES (?1, ?2, ?3, ?4 AND NOT EXISTS (SELECT 1 FROM favorite_seed WHERE voice = ?1 AND is_default))",
+            params![voice, seed, label, is_default],
         )
-        .map_err(|e| format!("Voz «{name}» no válida: {e}"))?;
-        summary.imported += 1;
+        .map_err(|e| e.to_string())?;
     }
     tx.commit().map_err(|e| e.to_string())?;
     Ok(summary)
@@ -224,6 +266,8 @@ mod tests {
     fn db() -> Connection {
         let conn = Connection::open_in_memory().unwrap();
         migrate(&conn).unwrap();
+        crate::generations::migrate(&conn).unwrap();
+        crate::favorites::migrate(&conn).unwrap();
         conn
     }
 
@@ -336,5 +380,46 @@ mod tests {
         Connection::open(&empty_db).unwrap().execute_batch("CREATE TABLE x (y)").unwrap();
         assert!(import_file(&conn, &empty_db).is_err());
         assert!(list(&conn).unwrap().is_empty());
+    }
+
+    #[test]
+    fn favorites_travel_with_their_voice() {
+        let dir = tmp_dir("favs");
+        let (a, b) = (db(), db());
+        let wav = dir.join("a.wav");
+        fs::write(&wav, b"RIFF-a").unwrap();
+        let ana = add(&a, "Ana", "Hola", &wav).unwrap();
+        crate::favorites::add(&a, &crate::favorites::ref_voice(ana.id), "42", "", None).unwrap();
+        crate::favorites::add(&a, &crate::favorites::ref_voice(ana.id), "7", "", None).unwrap();
+        crate::favorites::add(&a, "speaker:Vivian", "9", "", None).unwrap();
+        crate::favorites::set_default(&a, 1, true).unwrap();
+        crate::favorites::rename(&a, 1, "cálida").unwrap();
+
+        // b already has Ana (same audio) with another default favourite.
+        add(&b, "Otra", "x", &wav).unwrap();
+        let ana_b = add(&b, "Ana", "Hola", &wav).unwrap();
+        crate::favorites::add(&b, &crate::favorites::ref_voice(ana_b.id), "1", "", None).unwrap();
+        crate::favorites::set_default(&b, 1, true).unwrap();
+
+        let pack = dir.join("v.murmura-voices");
+        export_file(&a, &pack).unwrap();
+        assert_eq!(import_file(&b, &pack).unwrap(), ImportSummary { imported: 0, skipped: 1 });
+        let favs: Vec<_> = crate::favorites::list(&b)
+            .unwrap()
+            .into_iter()
+            .map(|f| (f.voice, f.seed, f.label, f.is_default))
+            .collect();
+        let v = crate::favorites::ref_voice(ana_b.id);
+        assert_eq!(
+            favs,
+            [
+                (v.clone(), "1".into(), "".into(), true),
+                (v.clone(), "42".into(), "cálida".into(), false),
+                (v, "7".into(), "".into(), false),
+            ]
+        );
+
+        delete(&b, ana_b.id).unwrap();
+        assert!(crate::favorites::list(&b).unwrap().is_empty());
     }
 }

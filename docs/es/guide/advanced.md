@@ -21,6 +21,18 @@ En el desplegable junto a **Generar**, **Generar con alternativa** crea dos vers
 
 Tarda aproximadamente el doble que una generación normal.
 
+## Seeds favoritas
+
+Con la misma voz, cada seed da una entonación distinta. Cuando una te guste, pulsa **★** junto al resultado (o en el **Historial**), ponle un nombre («cálida», «narración»…) y guárdala como favorita de la voz.
+
+- En **Voz**, junto a la voz, **Seed favorita** empieza en **Aleatoria** (una seed nueva cada vez) y lista por nombre las favoritas de la voz, con buscador: elige una para usar su seed. Al cambiar a una voz con favorita por defecto, se selecciona esa.
+- Debajo de **Seed** aparecen como botones las favoritas de la voz elegida: pulsa una para usarla.
+- En **Voces**, la **★** amarilla junto a una voz abre un panel lateral con sus seeds favoritas (las voces predefinidas con favoritas aparecen debajo de la biblioteca). Ahí puedes escuchar la muestra con la que se guardó cada una, renombrarla, borrarla o marcarla con ★ como **por defecto**: rellena la seed cada vez que eliges esa voz, en Generar y en Proyectos.
+
+Si borras del **Historial** un audio cuya seed es favorita, te lo pregunta antes y también quita la favorita.
+
+Funcionan con voces clonadas y predefinidas. Una seed no traslada un estilo de un texto a otro: con otro texto suele mantener un carácter parecido, pero no siempre.
+
 ## Limpiar
 
 **Limpiar** borra el texto y el audio, pero mantiene la voz y las opciones.

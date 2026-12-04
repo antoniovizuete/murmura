@@ -15,7 +15,7 @@ Las voces se guardan en la base de datos local con el audio incluido, así que p
 
 ## Llevar las voces a otro Mac
 
-En **Voces → Biblioteca**, **Exportar** guarda todas tus voces, con su audio, en un único fichero `.murmura-voices`. En el otro Mac, **Importar** añade las voces de ese fichero. Se salta cualquier voz con el mismo nombre y el mismo audio, así que importar el mismo fichero dos veces no duplica nada.
+En **Voces → Biblioteca**, **Exportar** guarda todas tus voces, con su audio, en un único fichero `.murmura-voices`. En el otro Mac, **Importar** añade las voces de ese fichero. Las seeds favoritas de cada voz viajan con ella (sin sus muestras). Se salta cualquier voz con el mismo nombre y el mismo audio, así que importar el mismo fichero dos veces no duplica nada.
 
 ## Generar con la voz
 

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { Download, History, RotateCcw, Scissors, Trash2 } from "lucide-react";
 import { AudioTrimmer } from "@/components/AudioTrimmer";
+import { FavoriteSeedButton } from "@/components/FavoriteSeedButton";
+import { deleteFavoriteSeed, favoritesFor, useFavorites } from "@/lib/favorites";
 import { MiniPlayer } from "@/components/MiniPlayer";
 import { Section } from "@/components/Section";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +30,7 @@ const variantLabel = (v: string) => t().variants[v as Variant]?.label ?? v;
 export function HistoryPanel({ generations, onChange, onRestore }: Props) {
   const s = t();
   const h = s.history;
+  const { favorites } = useFavorites();
   const dateFormat = new Intl.DateTimeFormat(s.dateLocale, { dateStyle: "short", timeStyle: "short" });
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [status, setStatus] = useState("");
@@ -70,8 +73,11 @@ export function HistoryPanel({ generations, onChange, onRestore }: Props) {
 
   const remove = (gs: Generation[]) =>
     run(async () => {
-      if (!(await ask(h.confirmDelete(gs.length), { kind: "warning" }))) return;
+      const favs = favoritesFor(gs, favorites);
+      const question = favs.length ? h.confirmDeleteFavorites(gs.length, favs.map((f) => f.label || f.seed)) : h.confirmDelete(gs.length);
+      if (!(await ask(question, { kind: "warning" }))) return;
       await deleteGenerations(gs.map((g) => g.id));
+      for (const f of favs) await deleteFavoriteSeed(f.id);
       setSelected((s) => new Set([...s].filter((id) => !gs.some((g) => g.id === id))));
       if (trimming && gs.some((g) => g.id === trimming.id)) setTrimming(null);
       await onChange();
@@ -181,6 +187,7 @@ export function HistoryPanel({ generations, onChange, onRestore }: Props) {
                   </TableCell>
                   <TableCell>
                     <div className="flex justify-end">
+                      <FavoriteSeedButton generation={g} />
                       <Button
                         variant="ghost"
                         size="icon"
