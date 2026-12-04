@@ -13,6 +13,10 @@ En **Voces → Nueva voz**:
 
 Las voces se guardan en la base de datos local con el audio incluido, así que puedes borrar el fichero original.
 
+## Llevar las voces a otro Mac
+
+En **Voces → Biblioteca**, **Exportar** guarda todas tus voces, con su audio, en un único fichero `.murmura-voices`. En el otro Mac, **Importar** añade las voces de ese fichero. Se salta cualquier voz con el mismo nombre y el mismo audio, así que importar el mismo fichero dos veces no duplica nada.
+
 ## Generar con la voz
 
 En **Generar**, modo **Clonar voz**, elige la voz y escribe el texto.

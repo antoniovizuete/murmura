@@ -78,6 +78,16 @@ fn header_id(request: &Request<'_>, name: &str) -> Result<i64, String> {
 }
 
 #[tauri::command]
+fn export_references(db: State<Db>, path: PathBuf) -> Result<usize, String> {
+    references::export_file(&*lock(&db.0)?, &path)
+}
+
+#[tauri::command]
+fn import_references(db: State<Db>, path: PathBuf) -> Result<references::ImportSummary, String> {
+    references::import_file(&*lock(&db.0)?, &path)
+}
+
+#[tauri::command]
 fn delete_reference(db: State<Db>, id: i64) -> Result<(), String> {
     references::delete(&*lock(&db.0)?, id)
 }
@@ -276,6 +286,8 @@ pub fn run() {
             replace_reference_audio,
             replace_generation_audio,
             delete_reference,
+            export_references,
+            import_references,
             reference_audio_path,
             add_generation,
             list_generations,

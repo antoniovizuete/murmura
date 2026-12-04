@@ -41,6 +41,8 @@ Everything lives in `~/Library/Application Support/io.github.antoniovizuete.murm
 
 Models are downloaded to the Hugging Face cache (`~/.cache/huggingface`).
 
+To take your voices to another Mac, use **Export** and **Import** in **Voices** (see [Move voices to another Mac](./clone-voice#move-voices-to-another-mac)).
+
 ## Uninstall
 
 Delete `Murmura.app` and the data folder above. To reclaim the model space, also delete the `mlx-community/Qwen3-TTS-*` entries from the Hugging Face cache.
