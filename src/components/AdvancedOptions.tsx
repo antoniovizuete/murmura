@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Dices, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { Dices, PanelRightClose, PanelRightOpen, Star } from "lucide-react";
 import { Help } from "@/components/formFields";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { favoriteName, favoritesOf, useFavorites, voiceKey } from "@/lib/favorites";
 import { randomSeed, type GenerateForm } from "@/lib/generateForm";
 import { t } from "@/lib/i18n";
 import { SAMPLING_FIELDS } from "@/lib/qwen";
@@ -24,6 +25,8 @@ export function AdvancedOptions({ form, onFormChange, streaming = true }: Props)
   const { variant, sampling } = form;
   const set = (patch: Partial<GenerateForm>) => onFormChange((f) => ({ ...f, ...patch }));
   const [advancedOpen, setAdvancedOpen] = useState(true);
+  const favorites = favoritesOf(useFavorites().favorites, voiceKey(form));
+  const setSeed = (seed: string) => onFormChange((s) => ({ ...s, sampling: { ...s.sampling, seed } }));
 
   return (
     <aside
@@ -87,12 +90,30 @@ export function AdvancedOptions({ form, onFormChange, streaming = true }: Props)
                       className="shrink-0"
                       aria-label={g.randomSeed}
                       title={g.randomSeed}
-                      onClick={() => onFormChange((s) => ({ ...s, sampling: { ...s.sampling, seed: String(randomSeed()) } }))}
+                      onClick={() => setSeed(String(randomSeed()))}
                     >
                       <Dices className="size-4" />
                     </Button>
                   )}
                 </div>
+                {f.key === "seed" && favorites.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label={s.favorites.title}>
+                    {favorites.map((fav) => (
+                      <Button
+                        key={fav.id}
+                        variant={sampling.seed?.trim() === fav.seed ? "secondary" : "outline"}
+                        size="sm"
+                        className="h-7 gap-1 px-2 text-xs"
+                        title={s.favorites.use(fav.seed)}
+                        aria-pressed={sampling.seed?.trim() === fav.seed}
+                        onClick={() => setSeed(fav.seed)}
+                      >
+                        <Star className={cn("size-3", fav.isDefault && "fill-amber-400 text-amber-500")} />
+                        {favoriteName(fav)}
+                      </Button>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>

@@ -1,11 +1,13 @@
 import { ChevronRight } from "lucide-react";
 import type { Page } from "@/App";
+import { FavoriteSeedPicker } from "@/components/FavoriteSeedPicker";
 import { Field, SimpleSelect } from "@/components/formFields";
 import { Section } from "@/components/Section";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { useFavorites, seedForVoice } from "@/lib/favorites";
 import type { GenerateForm } from "@/lib/generateForm";
 import { t } from "@/lib/i18n";
 import { languagesFor, modelLabel, SPEAKERS, VARIANTS, type Variant } from "@/lib/qwen";
@@ -25,6 +27,7 @@ export function VoiceFields({ form, onFormChange, references, model, onNavigate 
   const g = s.generate;
   const { variant } = form;
   const set = (patch: Partial<GenerateForm>) => onFormChange((f) => ({ ...f, ...patch }));
+  const { favorites } = useFavorites();
   const selectedRef = references.find((r) => String(r.id) === form.refId);
 
   function changeVariant(v: Variant) {
@@ -66,17 +69,24 @@ export function VoiceFields({ form, onFormChange, references, model, onNavigate 
             <ChevronRight className="size-4 text-muted-foreground" />
           </button>
         ) : (
-          <Field label={g.referenceVoice}>
-            <SimpleSelect
-              value={form.refId}
-              onChange={(refId) => set({ refId })}
-              placeholder={form.refId ? g.voiceGone : g.pickVoice}
-              options={references.map((r) => [String(r.id), r.name] as const)}
-            />
+          <div className="grid gap-2">
+            <div className="grid grid-cols-2 gap-4">
+              <Field label={g.referenceVoice}>
+                <SimpleSelect
+                  value={form.refId}
+                  onChange={(refId) => onFormChange((f) => seedForVoice(f, { ...f, refId }, favorites))}
+                  placeholder={form.refId ? g.voiceGone : g.pickVoice}
+                  options={references.map((r) => [String(r.id), r.name] as const)}
+                />
+              </Field>
+              <Field label={s.favorites.picker}>
+                <FavoriteSeedPicker form={form} onFormChange={onFormChange} />
+              </Field>
+            </div>
             {selectedRef && (
               <p className="line-clamp-2 text-xs text-muted-foreground italic">«{selectedRef.refText}»</p>
             )}
-          </Field>
+          </div>
         ))}
 
       {variant === "custom_voice" && (
@@ -84,11 +94,15 @@ export function VoiceFields({ form, onFormChange, references, model, onNavigate 
           <Field label={g.voice}>
             <SimpleSelect
               value={form.speaker}
-              onChange={(speaker) => set({ speaker })}
+              onChange={(speaker) => onFormChange((f) => seedForVoice(f, { ...f, speaker }, favorites))}
               placeholder={g.pickVoice}
               options={SPEAKERS.map((sp) => [sp.id, `${sp.id.replace("_", " ")} · ${s.languages[sp.lang]}`] as const)}
             />
           </Field>
+          <Field label={s.favorites.picker}>
+            <FavoriteSeedPicker form={form} onFormChange={onFormChange} />
+          </Field>
+          <div className="col-span-2">
           <Field label={g.style} htmlFor="style">
             <Input
               id="style"
@@ -97,6 +111,7 @@ export function VoiceFields({ form, onFormChange, references, model, onNavigate 
               onChange={(e) => set({ styleInstruct: e.target.value })}
             />
           </Field>
+          </div>
         </div>
       )}
 

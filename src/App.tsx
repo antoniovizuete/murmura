@@ -9,6 +9,7 @@ import { SettingsPanel } from "@/components/SettingsPanel";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { useRuntime } from "@/hooks/useRuntime";
 import { useUpdater } from "@/hooks/useUpdater";
+import { FavoritesContext, listFavoriteSeeds, type FavoriteSeed } from "@/lib/favorites";
 import { DEFAULT_FORM, parseParams, type GenerateForm } from "@/lib/generateForm";
 import { listGenerations, type Generation } from "@/lib/generations";
 import { resolveLocale, setLocale, t } from "@/lib/i18n";
@@ -49,8 +50,17 @@ export default function App() {
   const runtime = useRuntime(settings.serverUrl);
   const updater = useUpdater();
 
-  const refresh = useCallback(async () => setReferences(await listReferences()), []);
-  const refreshGenerations = useCallback(async () => setGenerations(await listGenerations()), []);
+  const [favorites, setFavorites] = useState<FavoriteSeed[]>([]);
+  const refreshFavorites = useCallback(async () => setFavorites(await listFavoriteSeeds()), []);
+  // Deleting a voice deletes its favourites; deleting a take drops their sample.
+  const refresh = useCallback(async () => {
+    setReferences(await listReferences());
+    await refreshFavorites();
+  }, [refreshFavorites]);
+  const refreshGenerations = useCallback(async () => {
+    setGenerations(await listGenerations());
+    await refreshFavorites();
+  }, [refreshFavorites]);
 
   useEffect(() => {
     Promise.all([refresh(), refreshGenerations()]).catch((e: unknown) => setLoadError(String(e)));
@@ -77,6 +87,7 @@ export default function App() {
   const current = s.app.pages[page];
 
   return (
+    <FavoritesContext value={{ favorites, reload: refreshFavorites }}>
     <div className="flex h-screen overflow-hidden bg-background text-foreground select-none">
       <aside className="flex w-56 shrink-0 flex-col border-r bg-muted/40">
         {/* Overlay title bar: leave room for the traffic lights and let the strip drag the window. */}
@@ -178,5 +189,6 @@ export default function App() {
         </div>
       </main>
     </div>
+    </FavoritesContext>
   );
 }

@@ -15,7 +15,7 @@ Voices are stored in the local database with the audio included, so you can dele
 
 ## Move voices to another Mac
 
-In **Voices → Library**, **Export** saves all your voices, audio included, to a single `.murmura-voices` file. On the other Mac, **Import** adds the voices from that file. A voice with the same name and the same audio is skipped, so importing the same file twice doesn't duplicate anything.
+In **Voices → Library**, **Export** saves all your voices, audio included, to a single `.murmura-voices` file. On the other Mac, **Import** adds the voices from that file. The favourite seeds of each voice travel with it (without their samples). A voice with the same name and the same audio is skipped, so importing the same file twice doesn't duplicate anything.
 
 ## Generate with the voice
 

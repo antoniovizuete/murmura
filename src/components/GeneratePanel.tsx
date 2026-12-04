@@ -36,6 +36,7 @@ import type { Settings } from "@/lib/settings";
 import { synthesize, synthesizeStream } from "@/lib/speech";
 import { generationMeta, speechBody } from "@/lib/synthesizeForm";
 import { AdvancedOptions } from "@/components/AdvancedOptions";
+import { FavoriteSeedButton } from "@/components/FavoriteSeedButton";
 import { VoiceFields } from "@/components/VoiceFields";
 import { SimpleSelect } from "@/components/formFields";
 
@@ -301,6 +302,7 @@ export function GeneratePanel({
                     barClassName="w-auto flex-1"
                     duration={formatDuration(durationSeconds(result.bytes))}
                   />
+                  {result.generation && <FavoriteSeedButton generation={result.generation} />}
                   <Button variant="outline" size="sm" onClick={saveResult} disabled={!result.generation}>
                     <Download className="size-4" />
                     {g.saveAs}

@@ -21,6 +21,18 @@ In the dropdown next to **Generate**, **Generate with alternative** creates two 
 
 It takes about twice as long as a normal generation.
 
+## Favourite seeds
+
+With the same voice, each seed gives a different intonation. When you like one, press **★** next to the result (or in the **History**), give it a name ("warm", "narration"…) and save it as a favourite of the voice.
+
+- In **Voice**, next to the voice, **Favourite seed** starts on **Random** (a new seed each time) and lists the voice's favourites by name, with a search box: pick one to use its seed. Switching to a voice with a default favourite selects it.
+- Under **Seed**, the favourites of the selected voice show as buttons: press one to use it.
+- In **Voices**, the yellow **★** next to a voice opens a side panel with its favourite seeds (preset voices with favourites are listed below the library). There you can listen to the sample each one was saved with, rename it, delete it, or mark it with ★ as the **default**: it fills the seed whenever you pick that voice, in Generate and in Projects.
+
+Deleting from the **History** an audio whose seed is a favourite asks first, and also removes the favourite.
+
+Favourites work with cloned and preset voices. A seed doesn't carry a style from one text to another: with a different text it usually keeps a similar character, but not always.
+
 ## Clear
 
 **Clear** removes the text and the audio, but keeps the voice and the options.

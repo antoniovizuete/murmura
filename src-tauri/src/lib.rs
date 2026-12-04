@@ -1,3 +1,4 @@
+mod favorites;
 mod generations;
 mod projects;
 mod references;
@@ -75,6 +76,37 @@ fn header_id(request: &Request<'_>, name: &str) -> Result<i64, String> {
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse().ok())
         .ok_or_else(|| format!("Falta la cabecera {name}"))
+}
+
+#[tauri::command]
+fn list_favorite_seeds(db: State<Db>) -> Result<Vec<favorites::FavoriteSeed>, String> {
+    favorites::list(&*lock(&db.0)?)
+}
+
+#[tauri::command]
+fn add_favorite_seed(
+    db: State<Db>,
+    voice: String,
+    seed: String,
+    label: String,
+    generation_id: Option<i64>,
+) -> Result<(), String> {
+    favorites::add(&*lock(&db.0)?, &voice, &seed, &label, generation_id)
+}
+
+#[tauri::command]
+fn rename_favorite_seed(db: State<Db>, id: i64, label: String) -> Result<(), String> {
+    favorites::rename(&*lock(&db.0)?, id, &label)
+}
+
+#[tauri::command]
+fn set_default_favorite_seed(db: State<Db>, id: i64, on: bool) -> Result<(), String> {
+    favorites::set_default(&*lock(&db.0)?, id, on)
+}
+
+#[tauri::command]
+fn delete_favorite_seed(db: State<Db>, id: i64) -> Result<(), String> {
+    favorites::delete(&*lock(&db.0)?, id)
 }
 
 #[tauri::command]
@@ -287,6 +319,11 @@ pub fn run() {
             replace_generation_audio,
             delete_reference,
             export_references,
+            list_favorite_seeds,
+            add_favorite_seed,
+            rename_favorite_seed,
+            set_default_favorite_seed,
+            delete_favorite_seed,
             import_references,
             reference_audio_path,
             add_generation,
