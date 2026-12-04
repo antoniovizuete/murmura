@@ -171,9 +171,3 @@ export function buildSpeechRequest(form: SpeechForm): Record<string, unknown> {
   }
   return body;
 }
-
-/** "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16" → "1.7B · bf16" */
-export function modelLabel(id: string): string {
-  const m = /-(\d+(?:\.\d+)?B)-[A-Za-z]+-([A-Za-z0-9]+)$/.exec(id);
-  return m ? `${m[1]} · ${m[2]}` : id;
-}
