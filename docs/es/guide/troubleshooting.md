@@ -6,7 +6,7 @@ Ver [Primer arranque](./install#primer-arranque-aviso-de-macos).
 
 ## «El servidor no responde»
 
-1. Ve a **Entorno** y comprueba que todos los componentes están en verde. Si falta alguno, pulsa **Instalar**.
+1. Ve a **Ajustes → Motor** y comprueba que todos los componentes están en verde. Si falta alguno, pulsa **Instalar**.
 2. Pulsa **Arrancar** y mira los logs del servidor debajo.
 3. Comprueba en **Ajustes** que la URL es `http://localhost:8000` (u otro puerto libre en `localhost`).
 

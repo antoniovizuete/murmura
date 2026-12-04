@@ -2,6 +2,7 @@ import { CheckCircle2, Download, Eraser, Loader2, Play, RefreshCw, RotateCcw, Sq
 import { LogView } from "@/components/LogView";
 import { Section } from "@/components/Section";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import type { Runtime } from "@/hooks/useRuntime";
 import { t } from "@/lib/i18n";
 
@@ -16,15 +17,13 @@ function Row({ label, value, ok }: { label: string; value: string; ok: boolean }
   );
 }
 
-export function RuntimePanel({ runtime }: { runtime: Runtime }) {
-  const { status, installLogs, serverLogs, installing, serverUp, managed, error, canManage, restarting } = runtime;
-
+/** uv, Python and mlx-audio: what's installed, and the install/update button. */
+export function ComponentsSection({ runtime }: { runtime: Runtime }) {
+  const { status, installLogs, installing } = runtime;
   const ready = Boolean(status?.mlxAudio);
-  const s = t();
-  const r = s.runtime;
+  const r = t().runtime;
 
   return (
-    <>
       <Section
         title={r.components}
         description={r.componentsDescription}
@@ -55,10 +54,22 @@ export function RuntimePanel({ runtime }: { runtime: Runtime }) {
           </Button>
         </div>
       </Section>
+  );
+}
 
+type ServerProps = { runtime: Runtime; serverUrl: string; onServerUrlChange: (url: string) => void };
+
+/** Server URL, state, start/stop/restart and its log. */
+export function ServerSection({ runtime, serverUrl, onServerUrlChange }: ServerProps) {
+  const { status, serverLogs, serverUp, managed, error, canManage, restarting } = runtime;
+  const ready = Boolean(status?.mlxAudio);
+  const s = t();
+  const r = s.runtime;
+
+  return (
       <Section
         title={r.server}
-        description={serverUp ? r.responding : r.notResponding}
+        description={s.settings.serverDescription}
         action={
           ready &&
           canManage &&
@@ -81,6 +92,18 @@ export function RuntimePanel({ runtime }: { runtime: Runtime }) {
           ))
         }
       >
+        <div className="flex items-center gap-3">
+          <Input
+            aria-label={s.settings.serverUrl}
+            className="flex-1 font-mono"
+            value={serverUrl}
+            onChange={(e) => onServerUrlChange(e.target.value)}
+          />
+          <span className="flex shrink-0 items-center gap-2 text-sm">
+            <span className={serverUp ? "size-2 rounded-full bg-emerald-500" : "size-2 rounded-full bg-red-500"} aria-hidden />
+            {serverUp ? r.responding : r.notResponding}
+          </span>
+        </div>
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
@@ -97,6 +120,5 @@ export function RuntimePanel({ runtime }: { runtime: Runtime }) {
           </Button>
         </div>
       </Section>
-    </>
   );
 }

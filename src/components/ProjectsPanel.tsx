@@ -407,7 +407,7 @@ function ProjectDetail({
               <div className="flex items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
                 <AlertTriangle className="size-4 shrink-0 text-amber-600" />
                 <span className="flex-1">{s.generate.serverDown}</span>
-                <Button variant="outline" size="sm" onClick={() => onNavigate("runtime")}>
+                <Button variant="outline" size="sm" onClick={() => onNavigate("settings")}>
                   {s.generate.goToRuntime}
                 </Button>
               </div>
