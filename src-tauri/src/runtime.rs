@@ -1,5 +1,7 @@
-//! Detects and installs the Python runtime (uv → Python → venv → mlx-audio) and launches the server.
+//! Detects and installs the Python runtime (uv → Python → venv → TTS engine) and launches the server.
 //! Everything lives under the app data dir so it never touches the user's shell config or system Python.
+//! Engine: mlx-audio on macOS (Apple Silicon only); elsewhere (Windows) the official qwen-tts package
+//! behind `server/murmura_server.py`, which speaks the same HTTP API.
 
 use std::{
     fs,
@@ -13,8 +15,21 @@ use std::{
 use serde::Serialize;
 
 pub const PYTHON_VERSION: &str = "3.12";
-pub const PACKAGE: &str = "mlx-audio[tts,server]";
-const APPLE_SILICON: bool = cfg!(all(target_os = "macos", target_arch = "aarch64"));
+const MLX: bool = cfg!(target_os = "macos");
+const SUPPORTED: bool = !MLX || cfg!(target_arch = "aarch64");
+const ENGINE: &str = if MLX { "mlx-audio" } else { "qwen-tts" };
+const PACKAGES: &[&str] = if MLX { &["mlx-audio[tts,server]"] } else { &["qwen-tts", "fastapi", "uvicorn", "soundfile"] };
+/// Prints the engine version and, for qwen-tts, the device it will run on.
+const CHECK: &str = if MLX {
+    "import fastapi, uvicorn, mlx_audio; from importlib.metadata import version; print(version('mlx-audio'))"
+} else {
+    "import fastapi, uvicorn, soundfile, torch; from importlib.metadata import version; print(version('qwen-tts')); \
+     print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'cpu')"
+};
+const SERVER_SCRIPT: &str = include_str!("../server/murmura_server.py");
+/// Part of the server's command line, to tell it apart from other servers on the port.
+const SERVER_MARKER: &str = if MLX { "mlx_audio.server" } else { "murmura_server.py" };
+const EXE: &str = std::env::consts::EXE_SUFFIX;
 
 pub struct Paths {
     pub root: PathBuf,
@@ -28,7 +43,11 @@ impl Paths {
         self.root.join("venv")
     }
     fn python(&self) -> PathBuf {
-        self.venv().join("bin/python")
+        if cfg!(windows) {
+            self.venv().join("Scripts/python.exe")
+        } else {
+            self.venv().join("bin/python")
+        }
     }
     /// Shared by the app-started server and any server launched by hand with `| tee -a`.
     pub fn server_log(&self) -> PathBuf {
@@ -39,24 +58,41 @@ impl Paths {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
-    pub apple_silicon: bool,
+    /// Apple Silicon on macOS; always true elsewhere (qwen-tts falls back to the CPU).
+    pub supported: bool,
+    pub engine: &'static str,
     pub uv: Option<String>,
     pub python: Option<String>,
-    pub mlx_audio: Option<String>,
+    pub engine_version: Option<String>,
+    /// qwen-tts only: the CUDA GPU name, or "cpu".
+    pub device: Option<String>,
 }
 
 /// GUI apps don't inherit the shell PATH, so look in the usual install locations explicitly.
 fn find_uv(paths: &Paths, home: Option<&Path>) -> Option<PathBuf> {
-    let mut candidates = vec![paths.bin_dir().join("uv")];
+    let uv = format!("uv{EXE}");
+    let mut candidates = vec![paths.bin_dir().join(&uv)];
     if let Some(h) = home {
-        candidates.extend([h.join(".local/bin/uv"), h.join(".cargo/bin/uv")]);
+        candidates.extend([h.join(".local/bin").join(&uv), h.join(".cargo/bin").join(&uv)]);
     }
     candidates.extend(["/opt/homebrew/bin/uv".into(), "/usr/local/bin/uv".into()]);
     candidates.into_iter().find(|p| p.is_file())
 }
 
 fn home() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(PathBuf::from)
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)
+}
+
+/// `Command` that doesn't flash a console window on Windows.
+fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    #[allow(unused_mut)]
+    let mut cmd = Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    cmd
 }
 
 fn stdout_of(cmd: &mut Command) -> Option<String> {
@@ -66,18 +102,16 @@ fn stdout_of(cmd: &mut Command) -> Option<String> {
 
 pub fn status(paths: &Paths) -> Status {
     let py = paths.python();
-    let python = py.is_file().then(|| stdout_of(Command::new(&py).arg("--version"))).flatten();
-    let mlx_audio = python.as_ref().and_then(|_| {
-        stdout_of(Command::new(&py).args([
-            "-c",
-            "import fastapi, uvicorn, mlx_audio; from importlib.metadata import version; print(version('mlx-audio'))",
-        ]))
-    });
+    let python = py.is_file().then(|| stdout_of(command(&py).arg("--version"))).flatten();
+    let check = python.as_ref().and_then(|_| stdout_of(command(&py).args(["-c", CHECK])));
+    let mut lines = check.as_deref().unwrap_or_default().lines().map(str::to_owned);
     Status {
-        apple_silicon: APPLE_SILICON,
+        supported: SUPPORTED,
+        engine: ENGINE,
         uv: find_uv(paths, home().as_deref()).map(|p| p.display().to_string()),
         python,
-        mlx_audio,
+        engine_version: lines.next(),
+        device: lines.next(),
     }
 }
 
@@ -109,15 +143,15 @@ fn run_logged<F: Fn(String) + Sync>(cmd: &mut Command, on_line: &F) -> Result<()
 }
 
 fn uv_command(uv: &Path, paths: &Paths) -> Command {
-    let mut cmd = Command::new(uv);
+    let mut cmd = command(uv);
     // Native TLS = system keychain, so corporate TLS proxies work.
     cmd.env("UV_NATIVE_TLS", "1").env("UV_PYTHON_INSTALL_DIR", paths.root.join("python"));
     cmd
 }
 
-/// Idempotent: installs whatever is missing and upgrades mlx-audio.
+/// Idempotent: installs whatever is missing and upgrades the engine.
 pub fn install<F: Fn(String) + Sync>(paths: &Paths, log: F) -> Result<(), String> {
-    if !APPLE_SILICON {
+    if !SUPPORTED {
         return Err("mlx-audio necesita un Mac con Apple Silicon".into());
     }
     fs::create_dir_all(&paths.root).map_err(|e| e.to_string())?;
@@ -127,12 +161,16 @@ pub fn install<F: Fn(String) + Sync>(paths: &Paths, log: F) -> Result<(), String
         None => {
             log("Instalando uv…".into());
             // UV_UNMANAGED_INSTALL: install into our dir without touching shell profiles.
-            run_logged(
-                Command::new("/bin/sh")
-                    .args(["-c", "/usr/bin/curl -LsSf https://astral.sh/uv/install.sh | /bin/sh"])
-                    .env("UV_UNMANAGED_INSTALL", paths.bin_dir()),
-                &log,
-            )?;
+            let mut installer = if cfg!(windows) {
+                let mut c = command("powershell");
+                c.args(["-NoProfile", "-ExecutionPolicy", "ByPass", "-Command", "irm https://astral.sh/uv/install.ps1 | iex"]);
+                c
+            } else {
+                let mut c = command("/bin/sh");
+                c.args(["-c", "/usr/bin/curl -LsSf https://astral.sh/uv/install.sh | /bin/sh"]);
+                c
+            };
+            run_logged(installer.env("UV_UNMANAGED_INSTALL", paths.bin_dir()), &log)?;
             find_uv(paths, None).ok_or("uv no quedó instalado")?
         }
     };
@@ -143,23 +181,35 @@ pub fn install<F: Fn(String) + Sync>(paths: &Paths, log: F) -> Result<(), String
         run_logged(uv_command(&uv, paths).args(["venv", "--python", PYTHON_VERSION]).arg(paths.venv()), &log)?;
     }
 
-    log(format!("Instalando {PACKAGE}…"));
-    run_logged(
-        uv_command(&uv, paths).args(["pip", "install", "--upgrade", "--python"]).arg(paths.python()).arg(PACKAGE),
-        &log,
-    )?;
+    log(format!("Instalando {}…", PACKAGES.join(", ")));
+    let mut pip = uv_command(&uv, paths);
+    pip.args(["pip", "install", "--upgrade", "--python"]).arg(paths.python());
+    if !MLX {
+        // uv picks the PyTorch build for the installed NVIDIA driver (CUDA), or the CPU one without it.
+        pip.args(["--torch-backend", "auto"]);
+    }
+    run_logged(pip.args(PACKAGES), &log)?;
     log("Instalación completada.".into());
     Ok(())
 }
 
-/// Starts `mlx_audio.server` on localhost; output is forwarded line by line from background threads.
+/// Starts the engine's server on localhost; output is forwarded line by line from background threads.
 pub fn spawn_server<F: Fn(String) + Send + Sync + Clone + 'static>(
     paths: &Paths,
     port: u16,
     on_line: F,
 ) -> Result<Child, String> {
-    let mut child = Command::new(paths.python())
-        .args(["-m", "mlx_audio.server", "--host", "127.0.0.1", "--port", &port.to_string()])
+    let mut cmd = command(paths.python());
+    if MLX {
+        cmd.args(["-m", "mlx_audio.server"]);
+    } else {
+        // Rewritten on every start so app updates ship server changes.
+        let script = paths.root.join(SERVER_MARKER);
+        fs::write(&script, SERVER_SCRIPT).map_err(|e| e.to_string())?;
+        cmd.arg(script);
+    }
+    let mut child = cmd
+        .args(["--host", "127.0.0.1", "--port", &port.to_string()])
         // Apps launched from Finder have cwd "/" (read-only); the server writes a relative `logs/` dir.
         .current_dir(&paths.root)
         .env("PYTHONUNBUFFERED", "1")
@@ -212,27 +262,52 @@ pub fn follow_log<F: Fn(String)>(path: &Path, on_line: F) {
 
 /// PIDs listening on `port` whose command line mentions `marker`, so we never kill another app's server.
 fn listening_pids(port: u16, marker: &str) -> Vec<u32> {
-    let Some(out) = stdout_of(Command::new("/usr/sbin/lsof").args(["-nP", "-t", &format!("-iTCP:{port}"), "-sTCP:LISTEN"]))
+    if cfg!(windows) {
+        let script = format!(
+            "Get-NetTCPConnection -State Listen -LocalPort {port} -ErrorAction SilentlyContinue | \
+             ForEach-Object {{ Get-CimInstance Win32_Process -Filter \"ProcessId=$($_.OwningProcess)\" }} | \
+             Where-Object {{ $_.CommandLine -like '*{marker}*' }} | ForEach-Object {{ $_.ProcessId }} | Sort-Object -Unique"
+        );
+        let out = stdout_of(command("powershell").args(["-NoProfile", "-Command", &script]));
+        return out.unwrap_or_default().lines().filter_map(|l| l.trim().parse().ok()).collect();
+    }
+    let Some(out) = stdout_of(command("/usr/sbin/lsof").args(["-nP", "-t", &format!("-iTCP:{port}"), "-sTCP:LISTEN"]))
     else {
         return vec![]; // lsof exits 1 when nothing listens
     };
     out.lines()
         .filter_map(|l| l.trim().parse().ok())
         .filter(|pid: &u32| {
-            stdout_of(Command::new("/bin/ps").args(["-o", "command=", "-p", &pid.to_string()]))
+            stdout_of(command("/bin/ps").args(["-o", "command=", "-p", &pid.to_string()]))
                 .is_some_and(|cmd| cmd.contains(marker))
         })
         .collect()
 }
 
+/// Windows has no SIGTERM for console processes: both signals end the whole process tree at once.
 fn signal(pid: u32, sig: &str) {
-    let _ = Command::new("/bin/kill").args([sig, &pid.to_string()]).status();
+    let pid = pid.to_string();
+    let _ = if cfg!(windows) {
+        command("taskkill").args(["/PID", &pid, "/T", "/F"]).status()
+    } else {
+        command("/bin/kill").args([sig, &pid]).status()
+    };
 }
 
-/// Kills whatever mlx-audio server listens on `port`, even one the app didn't start (an orphan from a
+/// Stops a server the app started. On Windows the venv's python.exe is a launcher with the real
+/// interpreter as a child, so the whole tree goes.
+pub fn kill_child(child: &mut Child) {
+    if cfg!(windows) {
+        signal(child.id(), "-KILL");
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+/// Kills whatever engine server listens on `port`, even one the app didn't start (an orphan from a
 /// crash, or one launched by hand): SIGTERM, then SIGKILL after 5 s. Returns how many were stopped.
 pub fn kill_server(port: u16) -> Result<usize, String> {
-    kill_listening(port, "mlx_audio.server", Duration::from_secs(5))
+    kill_listening(port, SERVER_MARKER, Duration::from_secs(5))
 }
 
 fn kill_listening(port: u16, marker: &str, grace: Duration) -> Result<usize, String> {
@@ -270,15 +345,18 @@ mod tests {
         let root = tmp("uv");
         let home = root.join("home");
         let paths = Paths { root: root.join("app") };
-        fs::create_dir_all(home.join(".local/bin")).unwrap();
-        fs::write(home.join(".local/bin/uv"), "").unwrap();
-        assert_eq!(find_uv(&paths, Some(&home)), Some(home.join(".local/bin/uv")));
+        let uv = format!("uv{EXE}");
+        let home_uv = home.join(".local/bin").join(&uv);
+        fs::create_dir_all(home_uv.parent().unwrap()).unwrap();
+        fs::write(&home_uv, "").unwrap();
+        assert_eq!(find_uv(&paths, Some(&home)), Some(home_uv));
 
         fs::create_dir_all(paths.bin_dir()).unwrap();
-        fs::write(paths.bin_dir().join("uv"), "").unwrap();
-        assert_eq!(find_uv(&paths, Some(&home)), Some(paths.bin_dir().join("uv")));
+        fs::write(paths.bin_dir().join(&uv), "").unwrap();
+        assert_eq!(find_uv(&paths, Some(&home)), Some(paths.bin_dir().join(&uv)));
     }
 
+    #[cfg(unix)]
     #[test]
     fn run_logged_forwards_both_streams_and_reports_failure() {
         let lines = Mutex::new(Vec::new());
@@ -290,6 +368,7 @@ mod tests {
         assert_eq!(got, ["err", "out"]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn server_runs_in_app_data_dir() {
         use std::os::unix::fs::PermissionsExt;
@@ -326,9 +405,10 @@ mod tests {
     #[test]
     fn status_without_venv_reports_missing_python() {
         let s = status(&Paths { root: tmp("status") });
-        assert_eq!((s.python, s.mlx_audio), (None, None));
+        assert_eq!((s.python, s.engine_version, s.device), (None, None, None));
     }
 
+    #[cfg(unix)]
     /// A python listener whose argv carries `tag`, on a free port.
     fn listener(tag: &str) -> (Child, u16) {
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
@@ -343,6 +423,7 @@ mod tests {
         (child, port)
     }
 
+    #[cfg(unix)]
     #[test]
     fn kill_listening_only_kills_matching_servers() {
         let (mut other, other_port) = listener("someone-else");

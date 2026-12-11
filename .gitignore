@@ -28,3 +28,4 @@ dist-ssr
 .mdkb/**
 docs/.vitepress/cache
 docs/.vitepress/dist
+__pycache__/

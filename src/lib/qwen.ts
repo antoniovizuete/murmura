@@ -1,20 +1,27 @@
-// Qwen3-TTS catalog and request builder for mlx_audio/server.py `SpeechRequest`.
+// Qwen3-TTS catalog and request builder for mlx_audio/server.py `SpeechRequest`
+// (src-tauri/server/murmura_server.py accepts the same body on Windows).
 // Speakers/languages come from the models' config.json (talker_config.spk_id / codec_language_id).
 // Labels live in i18n.ts.
 import { t } from "./i18n";
+import { IS_WINDOWS } from "./platform";
 
 export type Variant = "base" | "custom_voice" | "voice_design";
 
 export const VARIANTS: Variant[] = ["base", "custom_voice", "voice_design"];
 
-export const MODELS: Record<Variant, string[]> = {
-  base: ["mlx-community/Qwen3-TTS-12Hz-0.6B-Base-bf16", "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16"],
-  custom_voice: [
-    "mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-bf16",
-    "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16",
-  ],
-  voice_design: ["mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16"],
+const MODEL_NAMES: Record<Variant, string[]> = {
+  base: ["0.6B-Base", "1.7B-Base"],
+  custom_voice: ["0.6B-CustomVoice", "1.7B-CustomVoice"],
+  voice_design: ["1.7B-VoiceDesign"],
 };
+
+/** MLX conversions on the Mac; the original PyTorch weights for qwen-tts on Windows. */
+const modelId = (name: string) =>
+  IS_WINDOWS ? `Qwen/Qwen3-TTS-12Hz-${name}` : `mlx-community/Qwen3-TTS-12Hz-${name}-bf16`;
+
+export const MODELS = Object.fromEntries(
+  Object.entries(MODEL_NAMES).map(([variant, names]) => [variant, names.map(modelId)]),
+) as Record<Variant, string[]>;
 
 /** `lang` is the speaker's native language. */
 export const SPEAKERS = [

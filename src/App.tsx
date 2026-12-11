@@ -13,6 +13,7 @@ import { FavoritesContext, listFavoriteSeeds, type FavoriteSeed } from "@/lib/fa
 import { DEFAULT_FORM, parseParams, type GenerateForm } from "@/lib/generateForm";
 import { listGenerations, type Generation } from "@/lib/generations";
 import { resolveLocale, setLocale, t } from "@/lib/i18n";
+import { IS_WINDOWS } from "@/lib/platform";
 import { MODELS } from "@/lib/qwen";
 import { listReferences, type Reference } from "@/lib/references";
 import { loadSettings, saveSettings, type Settings } from "@/lib/settings";
@@ -113,7 +114,7 @@ export default function App() {
     <div className="flex h-screen overflow-hidden bg-background text-foreground select-none">
       <aside className={cn("flex shrink-0 flex-col border-r bg-muted/40 transition-[width]", collapsed ? "w-20" : "w-56")}>
         {/* Overlay title bar: leave room for the traffic lights and let the strip drag the window. Collapsed, w-20 still fits the three of them. */}
-        <div data-tauri-drag-region className="h-12 shrink-0" />
+        <div data-tauri-drag-region className={cn("shrink-0", IS_WINDOWS ? "h-4" : "h-12")} />
         <div className={cn("flex items-center gap-2 pb-4", collapsed ? "justify-center" : "px-4")}>
           <img src={logo} alt="" className="size-8" title={collapsed && updater.version ? `Murmura v${updater.version}` : undefined} />
           {!collapsed && (
@@ -229,7 +230,7 @@ export default function App() {
 
       <main className="flex min-w-0 flex-1 flex-col">
         <UpdateBanner updater={updater} busy={busy} />
-        <header data-tauri-drag-region className="shrink-0 border-b px-8 pt-10 pb-4">
+        <header data-tauri-drag-region className={cn("shrink-0 border-b px-8 pb-4", IS_WINDOWS ? "pt-6" : "pt-10")}>
           <h1 className="text-xl font-semibold tracking-tight">{current.title}</h1>
           <p className="text-sm text-muted-foreground">{current.description}</p>
         </header>

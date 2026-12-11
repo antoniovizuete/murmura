@@ -26,3 +26,26 @@ jobs:
       - run: pnpm build
       - run: cargo test --locked
         working-directory: src-tauri
+      # The Windows speech server, against fake torch/qwen-tts (no model download).
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --no-project --python 3.12 --with fastapi --with httpx --with uvicorn --with soundfile --with numpy python src-tauri/server/test_murmura_server.py
+
+  windows:
+    runs-on: windows-latest # the qwen-tts build: checks it compiles and its tests pass, not the speech itself
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: cargo test --locked
+        working-directory: src-tauri
