@@ -13,9 +13,11 @@ En **Voces → Nueva voz**:
 
 Las voces se guardan en la base de datos local con el audio incluido, así que puedes borrar el fichero original.
 
-## Llevar las voces a otro Mac
+## Llevar las voces a otro ordenador
 
-En **Voces → Biblioteca**, **Exportar** guarda todas tus voces, con su audio, en un único fichero `.murmura-voices`. En el otro Mac, **Importar** añade las voces de ese fichero. Las seeds favoritas de cada voz viajan con ella (sin sus muestras). Se salta cualquier voz con el mismo nombre y el mismo audio, así que importar el mismo fichero dos veces no duplica nada.
+En **Voces → Biblioteca**, **Exportar** guarda todas tus voces, con su audio, en un único fichero `.murmura-voices`. En el otro ordenador, Mac o Windows, **Importar** añade las voces de ese fichero. Las seeds favoritas de cada voz viajan con ella (sin sus muestras). Se salta cualquier voz con el mismo nombre y el mismo audio, así que importar el mismo fichero dos veces no duplica nada.
+
+Entre Mac y Windows, las seeds favoritas no suenan igual: MLX y PyTorch generan audio distinto con la misma seed.
 
 ## Generar con la voz
 

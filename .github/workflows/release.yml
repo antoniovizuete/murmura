@@ -111,6 +111,47 @@ jobs:
             xattr -dr com.apple.quarantine /Applications/Murmura.app
             ```
 
-            Full guide: https://antoniovizuete.github.io/murmura/en/guide/install · Guía en español: https://antoniovizuete.github.io/murmura/guide/install
+            **Windows 10/11 · x64 · NVIDIA GPU recommended**
+
+            Download `Murmura_*_x64-setup.exe` and run it. The installer isn't signed, so SmartScreen warns on the first run: "More info" → "Run anyway". Without an NVIDIA GPU it runs on the CPU, several times slower.
+
+            Full guide: https://antoniovizuete.github.io/murmura/guide/install · Guía en español: https://antoniovizuete.github.io/murmura/es/guide/install
           releaseDraft: false
           prerelease: false
+
+  # After macos, which creates the release: this job uploads to it and adds windows-x86_64 to latest.json.
+  windows:
+    needs: [check, macos]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+      - name: Stamp version from the tag
+        shell: bash
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          jq --arg v "$VERSION" '.version = $v' src-tauri/tauri.conf.json > tmp.json && mv tmp.json src-tauri/tauri.conf.json
+          jq --arg v "$VERSION" '.version = $v' package.json > tmp.json && mv tmp.json package.json
+          sed -i "s/^version = \".*\"/version = \"$VERSION\"/" src-tauri/Cargo.toml
+      # Unsigned NSIS installer (no Authenticode certificate yet): SmartScreen warns on first run.
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          tagName: v${{ needs.check.outputs.version }}
+          releaseName: Murmura v${{ needs.check.outputs.version }}
+          releaseCommitish: ${{ github.sha }}

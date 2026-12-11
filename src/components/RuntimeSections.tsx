@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Runtime } from "@/hooks/useRuntime";
 import { t } from "@/lib/i18n";
+import { IS_WINDOWS } from "@/lib/platform";
 
 function Row({ label, value, ok }: { label: string; value: string; ok: boolean }) {
   const Icon = ok ? CheckCircle2 : XCircle;
@@ -17,10 +18,10 @@ function Row({ label, value, ok }: { label: string; value: string; ok: boolean }
   );
 }
 
-/** uv, Python and mlx-audio: what's installed, and the install/update button. */
+/** uv, Python and the TTS engine: what's installed, and the install/update button. */
 export function ComponentsSection({ runtime }: { runtime: Runtime }) {
   const { status, installLogs, installing } = runtime;
-  const ready = Boolean(status?.mlxAudio);
+  const ready = Boolean(status?.engineVersion);
   const r = t().runtime;
 
   return (
@@ -36,21 +37,27 @@ export function ComponentsSection({ runtime }: { runtime: Runtime }) {
       >
         {status ? (
           <ul className="divide-y rounded-lg border">
-            <Row label={r.appleSilicon} value={status.appleSilicon ? r.yes : r.unsupported} ok={status.appleSilicon} />
+            {!IS_WINDOWS && (
+              <Row label={r.appleSilicon} value={status.supported ? r.yes : r.unsupported} ok={status.supported} />
+            )}
             <Row label="uv" value={status.uv ?? r.notInstalled} ok={Boolean(status.uv)} />
             <Row label="Python" value={status.python ?? r.notInstalled} ok={Boolean(status.python)} />
-            <Row label="mlx-audio" value={status.mlxAudio ?? r.notInstalled} ok={ready} />
+            <Row label={status.engine} value={status.engineVersion ?? r.notInstalled} ok={ready} />
+            {status.device && (
+              <Row label={r.gpu} value={status.device === "cpu" ? r.noGpu : status.device} ok={status.device !== "cpu"} />
+            )}
           </ul>
         ) : (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" /> {r.checking}
           </p>
         )}
+        {status?.device === "cpu" && <p className="text-sm text-amber-600 dark:text-amber-500">{r.cpuWarning}</p>}
         {installLogs.length > 0 && <LogView lines={installLogs} empty="" className="h-48" />}
         <div className="flex justify-end">
-          <Button onClick={runtime.install} disabled={installing || !status?.appleSilicon}>
+          <Button onClick={runtime.install} disabled={installing || !status?.supported}>
             {installing ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
-            {installing ? r.installing : ready ? r.update : r.install}
+            {installing ? r.installing : ready ? r.update(status?.engine ?? "") : r.install}
           </Button>
         </div>
       </Section>
@@ -62,7 +69,7 @@ type ServerProps = { runtime: Runtime; serverUrl: string; onServerUrlChange: (ur
 /** Server URL, state, start/stop/restart and its log. */
 export function ServerSection({ runtime, serverUrl, onServerUrlChange }: ServerProps) {
   const { status, serverLogs, serverUp, managed, error, canManage, restarting } = runtime;
-  const ready = Boolean(status?.mlxAudio);
+  const ready = Boolean(status?.engineVersion);
   const s = t();
   const r = s.runtime;
 
