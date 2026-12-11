@@ -345,13 +345,15 @@ mod tests {
         let root = tmp("uv");
         let home = root.join("home");
         let paths = Paths { root: root.join("app") };
-        fs::create_dir_all(home.join(".local/bin")).unwrap();
-        fs::write(home.join(".local/bin/uv"), "").unwrap();
-        assert_eq!(find_uv(&paths, Some(&home)), Some(home.join(".local/bin/uv")));
+        let uv = format!("uv{EXE}");
+        let home_uv = home.join(".local/bin").join(&uv);
+        fs::create_dir_all(home_uv.parent().unwrap()).unwrap();
+        fs::write(&home_uv, "").unwrap();
+        assert_eq!(find_uv(&paths, Some(&home)), Some(home_uv));
 
         fs::create_dir_all(paths.bin_dir()).unwrap();
-        fs::write(paths.bin_dir().join("uv"), "").unwrap();
-        assert_eq!(find_uv(&paths, Some(&home)), Some(paths.bin_dir().join("uv")));
+        fs::write(paths.bin_dir().join(&uv), "").unwrap();
+        assert_eq!(find_uv(&paths, Some(&home)), Some(paths.bin_dir().join(&uv)));
     }
 
     #[cfg(unix)]
