@@ -2,11 +2,11 @@
 layout: home
 hero:
   name: Murmura
-  text: Voces con Qwen3-TTS en tu Mac
+  text: Voces con Qwen3-TTS en tu ordenador
   image:
     src: /logo.png
     alt: Murmura
-  tagline: Clona una voz, usa una voz predefinida o diseña una nueva. Todo en local, en Apple Silicon.
+  tagline: Clona una voz, usa una voz predefinida o diseña una nueva. Todo en local, en Mac con Apple Silicon y en PC con Windows.
   actions:
     - theme: brand
       text: Empezar
@@ -28,6 +28,6 @@ features:
     details: Trocea un texto largo, genera los fragmentos en cola y regenera solo los que fallen.
     link: /es/guide/projects
   - title: Sin configurar nada
-    details: La app instala Python, mlx-audio y el servidor local por su cuenta, sin tocar tu sistema.
+    details: La app instala Python, el motor de voz y el servidor local por su cuenta, sin tocar tu sistema.
     link: /es/guide/getting-started
 ---

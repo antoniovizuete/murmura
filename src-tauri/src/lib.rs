@@ -271,13 +271,12 @@ fn start_server(app: AppHandle, server: State<Server>, port: u16) -> Result<(), 
 #[tauri::command]
 fn stop_server(server: State<Server>) -> Result<(), String> {
     if let Some(mut child) = lock(&server.0)?.take() {
-        let _ = child.kill();
-        let _ = child.wait();
+        runtime::kill_child(&mut child);
     }
     Ok(())
 }
 
-/// Stops the app's own server and any other mlx-audio server on `port` (e.g. orphaned or started by hand).
+/// Stops the app's own server and any other engine server on `port` (e.g. orphaned or started by hand).
 #[tauri::command]
 async fn kill_server(server: State<'_, Server>, port: u16) -> Result<usize, String> {
     stop_server(server)?;

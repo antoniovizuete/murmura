@@ -2,11 +2,11 @@
 layout: home
 hero:
   name: Murmura
-  text: Qwen3-TTS voices on your Mac
+  text: Qwen3-TTS voices on your computer
   image:
     src: /logo.png
     alt: Murmura
-  tagline: Clone a voice, use a preset voice or design a new one. Fully local, on Apple Silicon.
+  tagline: Clone a voice, use a preset voice or design a new one. Fully local, on Apple Silicon Macs and Windows PCs.
   actions:
     - theme: brand
       text: Get started
@@ -28,6 +28,6 @@ features:
     details: Split a long text, generate the segments in a queue and regenerate only the ones that fail.
     link: /guide/projects
   - title: Zero setup
-    details: The app installs Python, mlx-audio and the local server on its own, without touching your system.
+    details: The app installs Python, the speech engine and the local server on its own, without touching your system.
     link: /guide/getting-started
 ---

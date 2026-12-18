@@ -10,11 +10,11 @@ On first launch, go to **Settings → Engine** and click **Install**. Murmura in
 
 1. [uv](https://docs.astral.sh/uv/) (only if you don't have it already),
 2. Python 3.12,
-3. `mlx-audio[tts,server]` from PyPI.
+3. the speech engine from PyPI: `mlx-audio[tts,server]` on macOS; on Windows `qwen-tts` and PyTorch (the CUDA build if you have an NVIDIA GPU).
 
-When it finishes it starts the mlx-audio server. The dot in the bottom-left corner turns green: **Server running**.
+When it finishes it starts the server. The dot in the bottom-left corner turns green: **Server running**.
 
-From then on, the app starts the server when it opens and stops it when it quits. To update mlx-audio, go back to **Settings → Engine → Update mlx-audio**.
+From then on, the app starts the server when it opens and stops it when it quits. To update the engine, go back to **Settings → Engine → Update**.
 
 ## 2. Generate your first audio
 
@@ -36,4 +36,4 @@ Every generated audio is saved in **History** with its text and all its options 
 
 ## Settings
 
-**Settings** has two tabs. **Engine**: the server (URL, start/stop/restart and its log), the model for each mode (0.6B is faster; 1.7B sounds better) and the mlx-audio installation. **App**: the installed version and updates, the interface language and the theme. The app only manages servers on `localhost`; if you point it elsewhere, you start that server yourself.
+**Settings** has two tabs. **Engine**: the server (URL, start/stop/restart and its log), the model for each mode (0.6B is faster; 1.7B sounds better) and the engine installation. **App**: the installed version and updates, the interface language and the theme. The app only manages servers on `localhost`; if you point it elsewhere, you start that server yourself.

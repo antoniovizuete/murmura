@@ -98,7 +98,7 @@ export function useRuntime(serverUrl: string) {
           setInstalling(false);
         }
         const s = await refresh();
-        if (s.mlxAudio && port !== null && !(await serverReachable(serverUrl))) {
+        if (s.engineVersion && port !== null && !(await serverReachable(serverUrl))) {
           await startServer(port);
           setManaged(true);
         }
@@ -133,13 +133,13 @@ export function useRuntime(serverUrl: string) {
     };
   }, [serverUrl]);
 
-  // On launch: if mlx-audio is installed and nothing answers locally, start the server.
+  // On launch: if the engine is installed and nothing answers locally, start the server.
   useEffect(() => {
     if (autoStarted.current) return;
     autoStarted.current = true;
     void guard(async () => {
       const s = await refresh();
-      if (s.mlxAudio && port !== null && !(await serverReachable(serverUrl))) await start();
+      if (s.engineVersion && port !== null && !(await serverReachable(serverUrl))) await start();
     });
   }, [guard, refresh, start, port, serverUrl]);
 

@@ -17,7 +17,7 @@ export default defineConfig({
     root: {
       label: "English",
       lang: "en",
-      description: "Clone voices, use preset voices or design new ones with Qwen3-TTS on your Mac.",
+      description: "Clone voices, use preset voices or design new ones with Qwen3-TTS on your Mac or Windows PC.",
       themeConfig: {
         nav: [
           { text: "Guide", link: "/guide/install" },
@@ -54,7 +54,7 @@ export default defineConfig({
       label: "Español",
       lang: "es",
       link: "/es/",
-      description: "Clona voces, usa voces predefinidas o diseña voces nuevas con Qwen3-TTS en tu Mac.",
+      description: "Clona voces, usa voces predefinidas o diseña voces nuevas con Qwen3-TTS en tu Mac o PC con Windows.",
       themeConfig: {
         nav: [
           { text: "Guía", link: "/es/guide/install" },

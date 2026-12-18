@@ -6,11 +6,11 @@ La primera vez, ve a **Ajustes → Motor** y pulsa **Instalar**. Murmura instala
 
 1. [uv](https://docs.astral.sh/uv/) (solo si no lo tienes ya),
 2. Python 3.12,
-3. `mlx-audio[tts,server]` desde PyPI.
+3. el motor de voz desde PyPI: `mlx-audio[tts,server]` en macOS; en Windows `qwen-tts` y PyTorch (con CUDA si tienes una GPU NVIDIA).
 
-Al terminar arranca el servidor de mlx-audio. El punto de la esquina inferior izquierda se pone verde: **Servidor activo**.
+Al terminar arranca el servidor. El punto de la esquina inferior izquierda se pone verde: **Servidor activo**.
 
-A partir de ahí, la app arranca el servidor al abrirse y lo para al cerrarse. Para actualizar mlx-audio, vuelve a **Ajustes → Motor → Actualizar mlx-audio**.
+A partir de ahí, la app arranca el servidor al abrirse y lo para al cerrarse. Para actualizar el motor, vuelve a **Ajustes → Motor → Actualizar**.
 
 ## 2. Generar el primer audio
 
@@ -32,4 +32,4 @@ Cada audio generado se guarda en **Historial** con su texto y todas sus opciones
 
 ## Ajustes
 
-**Ajustes** tiene dos pestañas. **Motor**: el servidor (URL, arrancar/parar/reiniciar y su log), el modelo de cada modo (0.6B es más rápido; 1.7B suena mejor) y la instalación de mlx-audio. **App**: la versión instalada y las actualizaciones, el idioma de la interfaz y el tema. La app solo gestiona servidores en `localhost`; si apuntas a otro, tendrás que arrancarlo tú.
+**Ajustes** tiene dos pestañas. **Motor**: el servidor (URL, arrancar/parar/reiniciar y su log), el modelo de cada modo (0.6B es más rápido; 1.7B suena mejor) y la instalación del motor. **App**: la versión instalada y las actualizaciones, el idioma de la interfaz y el tema. La app solo gestiona servidores en `localhost`; si apuntas a otro, tendrás que arrancarlo tú.

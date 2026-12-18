@@ -1,16 +1,20 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export type RuntimeStatus = {
-  appleSilicon: boolean;
+  /** Apple Silicon on macOS; always true on Windows. */
+  supported: boolean;
+  engine: string;
   uv: string | null;
   python: string | null;
-  mlxAudio: string | null;
+  engineVersion: string | null;
+  /** qwen-tts only: CUDA GPU name, or "cpu". */
+  device: string | null;
 };
 
 export const runtimeStatus = () => invoke<RuntimeStatus>("runtime_status");
 export const installRuntime = () => invoke<void>("install_runtime");
 export const startServer = (port: number) => invoke<void>("start_server", { port });
-/** Stops the app's server and any other mlx-audio server on `port`. Returns how many external ones were killed. */
+/** Stops the app's server and any other engine server on `port`. Returns how many external ones were killed. */
 export const killServer = (port: number) => invoke<number>("kill_server", { port });
 export const serverRunning = () => invoke<boolean>("server_running");
 
