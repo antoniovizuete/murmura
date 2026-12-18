@@ -49,3 +49,11 @@ jobs:
       - run: pnpm build
       - run: cargo test --locked
         working-directory: src-tauri
+      # Test installer for every PR (version 0.0.0, no updater signature): Actions → run → Artifacts.
+      - run: pnpm tauri build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: murmura-windows-setup
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          retention-days: 14
